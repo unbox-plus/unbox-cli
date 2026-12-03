@@ -16,6 +16,7 @@ import {
   SquaresFour, Rows, Truck, Lightning, LockSimple, SealCheck,
 } from "@phosphor-icons/react/dist/ssr";
 import { useCart } from "@/components/cart/cart-provider";
+import { acaoDoCard, hrefDoProduto } from "@/lib/acao-do-card";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/store-config";
 import { ProductGridCard } from "@/components/catalog/product-grid-card";
 import { ComboCardCompact } from "@/components/home/combo-card-compact";
@@ -45,6 +46,12 @@ export interface CatalogProductItem {
   variantId: string | null;
   badge: { label: string; bg: string; fg: string } | null;
   soldOut: boolean;
+  /** produto KIT da Unbox: o "+" leva à página do kit, que monta a escolha (lib/acao-do-card.ts) */
+  isKit?: boolean;
+  /** o preço é o menor de uma faixa (kit com opções de preços diferentes): o card diz "a partir de" */
+  fromPrice?: boolean;
+  /** kit: ids e endereços de todas as opções do bundle, para a vitrine do editor achar o card por qualquer uma */
+  kitOpcoes?: string[];
 }
 
 /** Item do catálogo → item de tracking (GA4). `index` é a posição na lista exibida. */
@@ -176,7 +183,7 @@ export function CatalogClient({
   function togglePrice(k: string) { setPrices((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; }); reset(); }
 
   async function quickAdd(p: CatalogProductItem) {
-    if (!p.productId || !p.variantId || p.soldOut) return;
+    if (!p.productId || !p.variantId || acaoDoCard(p) !== "carrinho") return;
     setBusyId(p.variantId);
     await add({ productId: p.productId, variantId: p.variantId, price: p.price, quantity: 1, thumbnail: p.imageUrl ?? undefined, title: p.title });
     setBusyId(null);
@@ -495,9 +502,15 @@ export function CatalogClient({
 function Card({ p, list, onAdd, busy, listName }: {
   p: CatalogProductItem; list?: boolean; onAdd: () => void; busy: boolean; listName?: string;
 }) {
-  const canAdd = !!p.variantId && p.price > 0 && !p.soldOut;
-  const addBtn = canAdd && (
-    <button type="button" onClick={onAdd} disabled={busy} aria-label="Adicionar ao carrinho" className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[var(--store-primary,#18181B)] text-white shadow-[var(--store-shadow-cta-sm)] transition-colors hover:bg-[var(--store-primary-dark,#09090B)] disabled:opacity-60">
+  const acao = acaoDoCard(p);
+  const btnClass = "flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[var(--store-primary,#18181B)] text-white shadow-[var(--store-shadow-cta-sm)] transition-colors hover:bg-[var(--store-primary-dark,#09090B)] disabled:opacity-60";
+  // kit: o mesmo "+", no mesmo lugar, levando à página do kit (lib/acao-do-card.ts)
+  const addBtn = acao === "kit" ? (
+    <Link href={hrefDoProduto(p.slug)} aria-label={`Montar o kit ${p.title}`} className={btnClass}>
+      <Plus weight="bold" className="text-lg" />
+    </Link>
+  ) : acao === "carrinho" && (
+    <button type="button" onClick={onAdd} disabled={busy} aria-label="Adicionar ao carrinho" className={btnClass}>
       {busy ? <Spinner className="animate-spin text-lg" /> : <Plus weight="bold" className="text-lg" />}
     </button>
   );
@@ -509,6 +522,7 @@ function Card({ p, list, onAdd, busy, listName }: {
           {p.offPct != null && <span className="rounded bg-[var(--store-sale-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--store-sale)]">-{p.offPct}%</span>}
         </div>
       )}
+      {p.fromPrice && <div className="text-[11px] text-[var(--store-muted)]">a partir de</div>}
       <div className="font-display text-[19px] font-extrabold leading-[1.1] text-[var(--store-primary,#18181B)]">{p.displayPrice}</div>
     </div>
   );

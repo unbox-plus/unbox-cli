@@ -31,6 +31,7 @@ import Link from "next/link";
 import { CaretLeft, CaretRight, ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { useCart } from "@/components/cart/cart-provider";
 import type { CatalogProductItem } from "@/components/catalog/catalog-client";
+import { acaoDoCard, respondePor } from "@/lib/acao-do-card";
 import { ProductGridCard } from "@/components/catalog/product-grid-card";
 import { CAMPO_VITRINE, Editable, joinPath, useEditableContext, type VitrineProdutoResolvido, type VitrineValue } from "@/lib/editable";
 import { formatBRL } from "@/lib/format";
@@ -41,7 +42,8 @@ const TETO_PADRAO = 10;
 
 /** Produto resolvido pela escolha do lojista → item de card (ver o cabeçalho). */
 function itemDaVitrine(p: VitrineProdutoResolvido, catalogo: CatalogProductItem[]): CatalogProductItem {
-  const doCatalogo = catalogo.find((c) => c.productId === p.id || c.slug === p.slug);
+  // o card de um kit responde por qualquer opção dele: o lojista pode ter escolhido outra que não a do card
+  const doCatalogo = catalogo.find((c) => respondePor(c, p.id) || respondePor(c, p.slug));
   if (doCatalogo) return doCatalogo;
   return {
     slug: p.slug,
@@ -62,6 +64,9 @@ function itemDaVitrine(p: VitrineProdutoResolvido, catalogo: CatalogProductItem[
   };
 }
 
+/** duas opções do mesmo kit escolhidas na vitrine resolvem no MESMO card do bundle: ele aparece uma vez */
+const semRepetir = (itens: CatalogProductItem[]) => itens.filter((c, i) => itens.findIndex((o) => o.slug === c.slug) === i);
+
 export function CombosCarouselSection({ data }: SectionComponentProps) {
   const { add } = useCart();
   const [busyId, setBusyId] = React.useState<string | null>(null);
@@ -80,7 +85,8 @@ export function CombosCarouselSection({ data }: SectionComponentProps) {
   if (data.combos.length === 0 && !doServidor?.length && !ctx.editing) return null;
 
   async function quickAdd(p: CatalogProductItem) {
-    if (!p.productId || !p.variantId || p.soldOut) return;
+    // kit não entra pelo card: o "+" dele é link para a página do kit (lib/acao-do-card.ts)
+    if (!p.productId || !p.variantId || acaoDoCard(p) !== "carrinho") return;
     setBusyId(p.variantId);
     await add({ productId: p.productId, variantId: p.variantId, price: p.price, quantity: 1, thumbnail: p.imageUrl ?? undefined, title: p.title });
     setBusyId(null);
@@ -114,7 +120,7 @@ export function CombosCarouselSection({ data }: SectionComponentProps) {
           // nada). Quem avisa o lojista é a tarja âmbar do primitivo, que só existe na prévia.
           // o produto escolhido se resolve contra o CATÁLOGO (HomeData.catalogo); `combos` fica de reserva
           // para a prévia do editor, que pode citar produto que o servidor ainda não resolveu
-          const itens = resolvidos && resolvidos.length ? resolvidos.slice(0, teto).map((p) => itemDaVitrine(p, [...data.catalogo, ...data.combos])) : data.combos;
+          const itens = resolvidos && resolvidos.length ? semRepetir(resolvidos.slice(0, teto).map((p) => itemDaVitrine(p, [...data.catalogo, ...data.combos]))) : data.combos;
           return (
             // dois refs num elemento só: o do carrossel (setas) e o do editor (seleção)
             <div ref={(el) => { rowRef.current = el; ref(el); }} {...attrs} className="flex gap-[18px] overflow-x-auto pb-3.5 [scrollbar-width:thin]">

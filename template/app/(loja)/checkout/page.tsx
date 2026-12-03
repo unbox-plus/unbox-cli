@@ -42,7 +42,8 @@ export default async function CheckoutPage({
   const upsells: UpsellOffer[] = (catalog.nodes ?? [])
     .map((n: any) => n.product ?? n)
     // só em estoque (não esgotado) e com preço válido
-    .filter((rp: any) => rp?.slug && !rp.isSoldOut && rp.variants?.[0]?.pricing?.[0]?.price != null)
+    // kit fica fora: ele só entra no carrinho com a escolha dos itens, feita na página dele
+    .filter((rp: any) => rp?.slug && !rp.isSoldOut && rp.productType !== "KIT" && rp.variants?.[0]?.pricing?.[0]?.price != null)
     .slice(0, 4)
     .map((rp: any): UpsellOffer => {
       const rprice = resolveProductPrice(rp);

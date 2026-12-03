@@ -10,7 +10,7 @@
 // os dados do servidor: catálogo, vitrines do documento e o dado estruturado da marca.
 // ═══════════════════════════════════════════════════════════════════════════
 import { getCatalog, getTopTags } from "@/lib/queries";
-import { buildTagMap, buildCategories, mapCatalogItems, catalogoDasVitrines } from "@/lib/catalog-map";
+import { buildTagMap, buildCategories, mapCatalogItems, catalogoDasVitrines, destaqueDaPagina } from "@/lib/catalog-map";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/store-config";
 import { resolveCombos } from "@/lib/enrichment/combos";
 import { CombosHome } from "@/components/home/combos-home";
@@ -46,7 +46,7 @@ export async function PaginaInicial({ doc }: { doc: ContentDocument | null }) {
     else { combos = items.slice(0, 8); title = "Destaques"; }
   }
   combos = combos.slice(0, 10);
-  const featured = combos[0] ?? items[0] ?? null;
+  const featured = destaqueDaPagina(combos, items);
 
   // Kits temáticos (combos de linha, edição de data…) montados a partir do products.json.
   const bundles = resolveCombos((catalog.nodes ?? []).map((n: any) => n.product ?? n));

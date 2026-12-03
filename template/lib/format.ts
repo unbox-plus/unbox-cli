@@ -12,6 +12,8 @@ export interface ResolvedPrice {
   price: number | null;
   displayPrice: string;
   compareAt?: string | null; // preço "de" (riscado), se houver
+  /** o preço é o menor de uma faixa (kit com opções de preços diferentes): o card diz "a partir de" */
+  fromPrice?: boolean;
 }
 
 /**
@@ -27,11 +29,22 @@ export function resolveVariantPrice(variant: any): ResolvedPrice {
   };
 }
 
-/** Preço de vitrine a partir do node do catálogo (usa a 1ª variante; fallback no agregado). */
+/**
+ * Preço de vitrine a partir do node do catálogo (usa a 1ª variante; fallback no agregado).
+ *
+ * KIT é o contrário: a variante de um produto KIT é a de um COMPONENTE (o item de R$ 23,50 dentro do kit
+ * de R$ 68,25), então o preço do kit é o agregado `product.pricing`, o mesmo que a PDP mostra em cada opção.
+ * Depois de `umKitPorBundle`, o agregado do bundle vai do mais barato ao mais caro das opções.
+ */
 export function resolveProductPrice(product: any): ResolvedPrice {
+  const agg = Array.isArray(product?.pricing) ? product.pricing[0] : product?.pricing;
+  if (product?.productType === "KIT") {
+    const min = agg?.minPrice ?? agg?.price ?? null;
+    const fromPrice = min != null && agg?.maxPrice != null && agg.maxPrice > min;
+    return { price: min, displayPrice: fromPrice || !agg?.displayPrice ? formatBRL(min) : agg.displayPrice, compareAt: null, fromPrice };
+  }
   const v = product?.variants?.[0];
   if (v) return resolveVariantPrice(v);
-  const agg = Array.isArray(product?.pricing) ? product.pricing[0] : product?.pricing;
   return { price: agg?.minPrice ?? null, displayPrice: agg?.displayPrice ?? formatBRL(agg?.minPrice), compareAt: null };
 }
 

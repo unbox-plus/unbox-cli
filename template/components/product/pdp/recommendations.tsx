@@ -8,9 +8,11 @@ import Image from "next/image";
 import { Plus, Spinner, ShoppingCartSimple, ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { useCart } from "@/components/cart/cart-provider";
 import { formatBRL } from "@/lib/format";
+import { acaoDoCard } from "@/lib/acao-do-card";
 import type { CatalogItem } from "@/components/product/pdp/catalog-grid";
 
-const canAdd = (p: CatalogItem) => !!p.productId && !!p.variantId && p.price != null;
+// kit fica fora destas seções: ele só entra no carrinho com a escolha dos itens, feita na página dele
+const canAdd = (p: CatalogItem) => !!p.productId && acaoDoCard(p) === "carrinho";
 
 function useQuickAdd() {
   const { add } = useCart();

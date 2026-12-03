@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Plus, Heart, Spinner, ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { useCart } from "@/components/cart/cart-provider";
+import { acaoDoCard, hrefDoProduto } from "@/lib/acao-do-card";
 // EDITOR: módulo de cliente ("use client"): aqui o namespace `Editable.*` é a forma de uso (README §4).
 import { Editable } from "@/lib/editable";
 
@@ -18,6 +19,11 @@ export interface CatalogItem {
   variantId?: string | null;
   price?: number | null;
   badge?: { label: string; bg: string; fg: string } | null;
+  soldOut?: boolean;
+  /** produto KIT: o "+" leva à página do kit (lib/acao-do-card.ts) */
+  isKit?: boolean;
+  /** o preço é o menor de uma faixa: o card diz "a partir de" */
+  fromPrice?: boolean;
 }
 
 /**
@@ -58,10 +64,14 @@ export function CatalogGrid({ items }: { items: CatalogItem[] }) {
   );
 }
 
+const BOTAO = "flex h-10 w-10 items-center justify-center rounded-full bg-[var(--store-primary,#18181B)] text-white shadow-[var(--store-shadow-cta-sm)] transition-colors hover:bg-[var(--store-primary-dark,#09090B)] disabled:opacity-60";
+
 function Card({ item }: { item: CatalogItem }) {
   const { add } = useCart();
   const [busy, setBusy] = React.useState(false);
-  const canQuickAdd = !!item.productId && !!item.variantId && item.price != null;
+  // "carrinho": o "+" adiciona; "kit": o mesmo "+" leva à página do kit, que monta a escolha
+  const acao = acaoDoCard(item);
+  const canQuickAdd = !!item.productId && acao === "carrinho";
 
   async function quickAdd() {
     if (!canQuickAdd) return;
@@ -101,9 +111,17 @@ function Card({ item }: { item: CatalogItem }) {
       <Link href={`/produto/${encodeURIComponent(item.slug)}`} className="text-sm font-bold leading-tight text-[var(--store-ink)] no-underline line-clamp-2">{item.title}</Link>
       {item.weight && <div className="mt-0.5 text-xs text-[var(--store-muted)]">{item.weight}</div>}
       <div className="mt-2.5 flex items-center justify-between">
-        <div className="font-display text-[17px] font-extrabold text-[var(--store-ink)]">{item.displayPrice}</div>
+        <div>
+          {item.fromPrice && <div className="text-[11px] text-[var(--store-muted)]">a partir de</div>}
+          <div className="font-display text-[17px] font-extrabold text-[var(--store-ink)]">{item.displayPrice}</div>
+        </div>
+        {acao === "kit" && (
+          <Link href={hrefDoProduto(item.slug)} aria-label={`Montar o kit ${item.title}`} className={BOTAO}>
+            <Plus weight="bold" className="text-lg" />
+          </Link>
+        )}
         {canQuickAdd && (
-          <button type="button" onClick={quickAdd} disabled={busy} aria-label="Adicionar ao carrinho" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--store-primary,#18181B)] text-white shadow-[var(--store-shadow-cta-sm)] transition-colors hover:bg-[var(--store-primary-dark,#09090B)] disabled:opacity-60">
+          <button type="button" onClick={quickAdd} disabled={busy} aria-label="Adicionar ao carrinho" className={BOTAO}>
             {busy ? <Spinner className="animate-spin text-lg" /> : <Plus weight="bold" className="text-lg" />}
           </button>
         )}

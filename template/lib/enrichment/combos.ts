@@ -112,7 +112,8 @@ function fmtWeight(w: { value: number; unit: string } | null): string {
 function indexByFamily(catalogProducts: any[]) {
   const map = new Map<string, { product: any; weight: number }[]>();
   for (const p of catalogProducts) {
-    if (!p?.slug) continue;
+    // KIT não é item de combo: ele só entra no carrinho com a escolha dos itens, e o combo adiciona direto
+    if (!p?.slug || p.productType === "KIT") continue;
     const e = getEnrichmentByName(p.title);
     if (!e) continue;
     const w = parseSize(p.title)?.value ?? e.weight?.value ?? 0;
