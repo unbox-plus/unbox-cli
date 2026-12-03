@@ -511,15 +511,20 @@ export default async function ProductPage({
     .map((rp: any): CatalogItem => {
       const rprice = resolveProductPrice(rp);
       const rv0 = rp.variants?.[0];
+      // KIT: a variante é a de um componente; preço e "+" são os do bundle (lib/acao-do-card.ts)
+      const rKit = rp.productType === "KIT";
       return {
         slug: rp.slug,
         title: rp.title,
         displayPrice: rprice.displayPrice,
         imageUrl: rp.imageUrls?.[0] ?? null,
-        weight: rv0?.title ?? null,
+        weight: rKit ? null : rv0?.title ?? null,
         productId: rp.productId,
         variantId: rv0?._id ?? null,
-        price: rv0?.pricing?.[0]?.price ?? null,
+        price: rKit ? rprice.price : rv0?.pricing?.[0]?.price ?? null,
+        soldOut: !!rp.isSoldOut,
+        isKit: rKit,
+        fromPrice: !!rprice.fromPrice,
         badge: rp.isSoldOut
           ? {
               label: "ESGOTADO",
