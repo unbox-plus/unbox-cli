@@ -77,6 +77,82 @@ De 0.22.0 em diante, refatorar, salvo três ou mais sinais da loja (os números 
 
 ---
 
+## próxima
+### Template
++ `lib/acao-do-card.ts`: o que o "+" de um card de produto faz (`"carrinho"`, `"kit"` ou nada), fonte única dos
+  cards que listam o catálogo; `hrefDoProduto`; `respondePor` (o card de um kit responde por qualquer opção dele).
+~ `lib/format.ts`: `resolveProductPrice` lê o preço de produto KIT no agregado `product.pricing` (a variante de um
+  KIT é a de um componente), e devolve `fromPrice` quando o agregado é uma faixa. Produto simples, como antes.
+~ `lib/catalog-map.ts`: `umKitPorBundle` deixa de só filtrar e JUNTA as opções de um bundle num item: as `tagIds`
+  de todas, a faixa de preço e o endereço da opção mais barata, ambos tirados só das opções à venda (preço 0 não
+  conta), os ids e endereços de todas em `kitOpcoes`, e esgotado só com todas esgotadas (continua genérica: PDP e
+  vitrine também a usam). `mapCatalogItems` leva `isKit`, `fromPrice` e `kitOpcoes`; kit sai com o preço do bundle,
+  sem preço riscado e sem subtítulo. `catalogoDasVitrines` acha o kit por qualquer opção. Nova `destaqueDaPagina`.
+~ `components/catalog/catalog-client.tsx`: `CatalogProductItem` ganha `isKit?`, `fromPrice?` e `kitOpcoes?`; o card em lista usa
+  `acaoDoCard` e mostra "a partir de" sobre o preço de faixa; o `quickAdd` recusa kit.
+~ `components/catalog/product-grid-card.tsx`: o mesmo, no card em grade (catálogo e home).
+~ `components/catalog/product-grid.tsx`: o `quickAdd` recusa kit.
+~ `components/home/sections/combos-carousel.tsx`: o `quickAdd` recusa kit; a vitrine escolhida no editor acha o
+  card do kit por qualquer opção (`respondePor`) e não repete o card quando duas opções do mesmo kit foram escolhidas.
+~ `components/product/pdp/catalog-grid.tsx` e `app/(loja)/produto/[productSlug]/page.tsx`: os relacionados da PDP
+  (`CatalogItem` ganha `soldOut?`, `isKit?`, `fromPrice?`) com o preço do bundle e o "+" do kit levando à página dele.
+~ `components/product/pdp/recommendations.tsx`: kit fica fora de "Compre junto", "Frequentemente comprados juntos"
+  e "Leve também" (não usados no template; só importam à loja que os ligou).
+~ `app/(loja)/carrinho/oferta/page.tsx`: kit fica fora da lista do seletor; `?produto=` de um kit redireciona para
+  a página do kit; loja só de kits redireciona para `/produtos`.
+~ `app/(loja)/checkout/page.tsx`: kit fica fora das ofertas do passo de upsell (adicionava sem a escolha dos itens).
+~ `lib/cart-link.ts`: o link de carrinho por SKU ignora produto KIT.
+~ `lib/llms-txt.ts`: kit de faixa sai com "a partir de" antes do preço.
+~ `components/home/pagina-inicial.tsx`, `lib/paginas-dados.ts`, `components/landing/pagina-da-oferta.tsx`:
+  `featured` passa por `destaqueDaPagina`.
+~ `lib/enrichment/combos.ts`: produto KIT não resolve item de combo.
++ `test/kit-na-listagem.test.js` (fora do template): roda o TS de `lib/` do template pelo type stripping do Node.
+### Loja já gerada
+Só importa à loja que vende kit (produto do tipo KIT, "Kits (bundle)" no admin); sem kit, nada muda na tela.
+- Copiar: `lib/acao-do-card.ts` (novo), `lib/format.ts`, `lib/catalog-map.ts`, `lib/cart-link.ts`, `lib/llms-txt.ts`,
+  `lib/enrichment/combos.ts` (se a loja não definiu combos ali; senão reaplicar a linha do `continue`),
+  `app/(loja)/carrinho/oferta/page.tsx`, `components/product/pdp/recommendations.tsx`.
+- Reaplicar SEMPRE os três campos novos da interface `CatalogProductItem` (`isKit?`, `fromPrice?`, `kitOpcoes?`, em
+  `components/catalog/catalog-client.tsx`): sem eles, o `lib/catalog-map.ts` copiado reprova no `tsc`.
+- Reaplicar o filtro `rp.productType !== "KIT"` nas ofertas de `app/(loja)/checkout/page.tsx`, e o `respondePor` +
+  `semRepetir` de `components/home/sections/combos-carousel.tsx`.
+- Reaplicar (a loja costuma ter mexido na aparência): `components/catalog/product-grid-card.tsx`, o `Card` de
+  `components/catalog/catalog-client.tsx`, `components/product/pdp/catalog-grid.tsx`. O que muda é o mesmo nos três:
+  `acaoDoCard(p)` no lugar do `canAdd`, o `<Link href={hrefDoProduto(p.slug)} aria-label="Montar o kit">` com as
+  MESMAS classes do botão quando a ação é `"kit"`, e a linha "a partir de" quando `fromPrice`.
+- Reaplicar a guarda `acaoDoCard(p) !== "carrinho"` em todo `quickAdd` da loja, inclusive em seção própria que
+  chame `add()` com um `CatalogProductItem`: `grep -rn "quickAdd\|add({ productId" components app`.
+- Reaplicar o mapeamento dos relacionados em `app/(loja)/produto/[productSlug]/page.tsx` (o bloco `recItems`) e o
+  `featured: destaqueDaPagina(combos, items)` nos três arquivos acima.
+### Ambiente
+nada
+### Mudanças de comportamento
+- O card do kit mostra o preço do kit ("a partir de R$ X" quando as opções têm preços diferentes) no lugar do preço
+  e do nome de um componente, e o kit aparece no filtro da categoria cadastrada em qualquer uma das opções. É
+  correção de dado errado na tela: migrar.
+- O "+" do card do kit, que falhava ao adicionar ("Algo deu errado"), leva à página do kit, onde o cliente escolhe
+  os itens. Mesmo botão, mesmo lugar. Migrar.
+- O passo de upsell do checkout deixa de oferecer kit (a oferta falhava ao adicionar). Migrar.
+- Nos relacionados da PDP (grade e `recommendations.tsx`), o "+" some também de produto esgotado ou sem preço,
+  que antes aparecia e falhava no carrinho. Migrar.
+- O bloco de compra (`purchase-hero`) deixa de destacar um kit quando há outro produto, e o passo
+  `/carrinho/oferta` deixa de listar kits. Migrar × manter: a loja que quer o kit no bloco de compra escolhe o
+  produto no editor (a vitrine do bloco); o clique então leva à página do kit, não ao seletor de quantidades.
+### Armadilhas
+- O preço do kit no card vem de `product.pricing` da query do catálogo (o mesmo campo que a PDP mostra em cada
+  opção). Confira numa loja com kit (`npm run unbox:dump`) que o `minPrice` de cada opção bate com o admin antes de
+  publicar.
+- Preço riscado de kit não aparece no card: a query do catálogo não pede `minCompareAtPrice` (só a da PDP).
+- O card do bundle aponta para a opção mais barata À VENDA, então o endereço dele muda quando essa opção esgota. A
+  vitrine do editor acha o card por qualquer opção (`kitOpcoes`); o que fica de fora é a opção que não está entre os
+  100 primeiros do catálogo que a página lê: ela cai no card mínimo, sem "+".
+- A chave do bundle é o título normalizado (`kitBundleKey`, a mesma da listagem antes): dois kits DIFERENTES com o
+  mesmo título viram um card só, agora com as categorias e a faixa de preço dos dois. Dê títulos distintos no admin.
+- `/busca` pagina no servidor: opções de um kit em páginas diferentes viram um card em cada página, cada um com a
+  faixa das opções daquela página.
+- A PDP do kit mostra o preço da opção por `pricing.price`; o card usa `pricing.minPrice`. Iguais em toda opção
+  conhecida; se um dia divergirem, o "a partir de" do card e a página não batem.
+
 ## 0.33.0
 ### Template
 ~ `app/api/unbox/paginas/route.ts`: campo opcional `semExemploPorque: "sem-credenciais"` nas rotas de produto e
