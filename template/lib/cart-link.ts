@@ -42,6 +42,8 @@ export function resolveSkusToItems(skuQtys: { sku: string; qty: number }[], cata
       const bw = parseSize(best.title)?.value ?? 0;
       return Math.abs(w - target) < Math.abs(bw - target) ? cp : best;
     });
+    // kit não entra por link: ele só vai ao carrinho com a escolha dos itens, feita na página dele
+    if (pick.productType === "KIT") continue;
     const v0 = pick.variants?.[0];
     const rp = resolveProductPrice(pick);
     if (!v0?._id || rp.price == null) continue;

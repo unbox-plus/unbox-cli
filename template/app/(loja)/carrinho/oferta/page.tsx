@@ -9,6 +9,7 @@
 // catálogo continua no cache de dados.
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { getCatalog, getTopTags, getShopData } from "@/lib/queries";
 import { buildTagMap, mapCatalogItems } from "@/lib/catalog-map";
 import { ProductPicker, type PickerSubscription } from "@/components/landing/product-picker";
@@ -28,7 +29,14 @@ export default async function CarrinhoOfertaPage({ searchParams }: { searchParam
     mockupOr(getShopData(), null, "carrinho-oferta/getShopData"),
   ]);
   const nodes = (catalog.nodes ?? []) as any[];
-  const items = mapCatalogItems(nodes, buildTagMap(tags as any[]));
+  // KIT não passa por este passo: aqui o cliente distribui QUANTIDADES, e o kit só entra no carrinho com a escolha
+  // dos itens que fecham a cota, feita na página dele. Kit pedido pelo bloco de compra vai para lá; os outros
+  // ficam fora da lista.
+  const kitDoBloco = doBloco
+    ? nodes.map((n: any) => n.product ?? n).find((p: any) => p?.productType === "KIT" && (p.slug === doBloco || p.productId === doBloco))
+    : undefined;
+  if (kitDoBloco) redirect(`/produto/${encodeURIComponent(kitDoBloco.slug)}`);
+  const items = mapCatalogItems(nodes, buildTagMap(tags as any[])).filter((it) => !it.isKit);
 
   // Mesma seleção da landing: combos → ofertas → destaques (o herói vem primeiro).
   let list = items.filter((it) => it.categories.some(isCombo));
@@ -37,6 +45,8 @@ export default async function CarrinhoOfertaPage({ searchParams }: { searchParam
     list = deals.length >= 2 ? deals : items.slice(0, 8);
   }
   list = list.slice(0, 8);
+  // loja só de kits: não há o que distribuir por quantidade, e o seletor vazio mostraria "R$ 0,00"
+  if (!list.length && nodes.some((n: any) => (n.product ?? n)?.productType === "KIT")) redirect("/produtos");
   // o produto do bloco de compra na frente (pelo endereço, ou pelo id), sem repetir
   const escolhido = doBloco ? items.find((it) => it.slug === doBloco || it.productId === doBloco) : undefined;
   if (escolhido) list = [escolhido, ...list.filter((it) => it.slug !== escolhido.slug)].slice(0, 8);
