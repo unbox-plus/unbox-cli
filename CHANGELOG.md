@@ -1,5 +1,22 @@
 ## Changelog
 
+### v0.33.1 — kit da Unbox na listagem: preço do kit, categoria certa e o "+" que leva à página do kit
+
+**O card do kit deixa de tratar o kit como produto simples.** Kit é o produto `KIT` da Unbox ("Kits (bundle)" no
+admin), que só entra no carrinho com a escolha dos itens que fecham a cota.
+
+- Preço: o card mostra o preço do kit (o agregado do produto, o mesmo que a página do kit mostra em cada opção), com
+  "a partir de" quando as opções custam valores diferentes. Antes mostrava o preço e o nome de um componente do kit.
+- Um card por kit: as opções do kit (a Unbox gera um produto por opção) viram um card com as categorias de todas, e o
+  kit não some mais do filtro da categoria cadastrada numa opção só. O card leva à opção mais barata à venda.
+- O "+" do kit é o mesmo botão, no mesmo lugar, e leva à página do kit em vez de falhar ao adicionar. Vale na
+  grade, na lista, nas vitrines da home (inclusive as escolhidas no editor, por qualquer opção do kit) e nos
+  relacionados da página do produto.
+
+**Kit fica fora dos fluxos que adicionam sem a escolha dos itens:** o seletor de `/carrinho/oferta` (o kit pedido
+pelo bloco de compra vai para a página dele), o upsell do checkout, o link de carrinho por SKU, as recomendações
+da página do produto e os combos do enriquecimento. O destaque do bloco de compra prefere um produto que não seja kit.
+
 ### v0.33.0 — o slug do editor é o da plataforma; `unbox:editavel --sem-api`, newsletter de vitrine e build que não cai por URL vazia ou kit com item nulo
 
 **O slug do editor segue a plataforma.**

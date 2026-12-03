@@ -77,7 +77,7 @@ De 0.22.0 em diante, refatorar, salvo três ou mais sinais da loja (os números 
 
 ---
 
-## próxima
+## 0.33.1
 ### Template
 + `lib/acao-do-card.ts`: o que o "+" de um card de produto faz (`"carrinho"`, `"kit"` ou nada), fonte única dos
   cards que listam o catálogo; `hrefDoProduto`; `respondePor` (o card de um kit responde por qualquer opção dele).
