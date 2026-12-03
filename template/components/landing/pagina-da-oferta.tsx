@@ -13,7 +13,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 import type { Metadata } from "next";
 import { getCatalog, getTopTags } from "@/lib/queries";
-import { buildTagMap, buildCategories, mapCatalogItems, catalogoDasVitrines } from "@/lib/catalog-map";
+import { buildTagMap, buildCategories, mapCatalogItems, catalogoDasVitrines, destaqueDaPagina } from "@/lib/catalog-map";
 import { resolverVitrinesDoDocumento } from "@/lib/vitrine";
 import type { ContentDocument } from "@/lib/editable/document";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/store-config";
@@ -56,7 +56,7 @@ export async function PaginaDaOferta({ doc }: { doc: ContentDocument | null }) {
     combos,
     catalogo: catalogoDasVitrines(items, vitrines),
     vitrines,
-    featured: combos[0] ?? items[0] ?? null,
+    featured: destaqueDaPagina(combos, items),
     bundles: resolveCombos((catalog.nodes ?? []).map((n: any) => n.product ?? n)),
     categories: buildCategories(tags as any[]),
     combosTitle: "Destaques",

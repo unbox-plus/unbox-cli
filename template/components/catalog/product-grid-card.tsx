@@ -6,13 +6,17 @@ import Link from "next/link";
 import Image from "next/image";
 import { Plus, Spinner } from "@phosphor-icons/react/dist/ssr";
 import type { CatalogProductItem } from "@/components/catalog/catalog-client";
+import { acaoDoCard, hrefDoProduto } from "@/lib/acao-do-card";
+
+const BOTAO = "flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[var(--store-primary,#18181B)] text-white shadow-[var(--store-shadow-cta-sm)] transition-colors hover:bg-[var(--store-primary-dark,#09090B)] disabled:opacity-60";
 
 export function ProductGridCard({ p, onAdd, busy, onSelect }: {
   p: CatalogProductItem;
   onAdd: () => void;
   busy: boolean;
  onSelect?: () => void }) {
-  const canAdd = !!p.variantId && p.price > 0 && !p.soldOut;
+  // "carrinho": o "+" adiciona; "kit": o mesmo "+" leva à página do kit, que monta a escolha (lib/acao-do-card.ts)
+  const acao = acaoDoCard(p);
 
   return (
     <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--store-line)] bg-white transition-shadow duration-200 hover:shadow-[var(--store-shadow-card)]">
@@ -38,10 +42,16 @@ export function ProductGridCard({ p, onAdd, busy, onSelect }: {
                 {p.offPct != null && <span className="rounded bg-[var(--store-sale-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--store-sale)]">-{p.offPct}%</span>}
               </div>
             )}
+            {p.fromPrice && <div className="text-[11px] text-[var(--store-muted)]">a partir de</div>}
             <div className="font-display text-[19px] font-extrabold leading-[1.1] text-[var(--store-primary,#18181B)]">{p.displayPrice}</div>
           </div>
-          {canAdd && (
-            <button type="button" onClick={onAdd} disabled={busy} aria-label="Adicionar ao carrinho" className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[var(--store-primary,#18181B)] text-white shadow-[var(--store-shadow-cta-sm)] transition-colors hover:bg-[var(--store-primary-dark,#09090B)] disabled:opacity-60">
+          {acao === "kit" && (
+            <Link href={hrefDoProduto(p.slug)} onClick={onSelect} aria-label={`Montar o kit ${p.title}`} className={BOTAO}>
+              <Plus weight="bold" className="text-lg" />
+            </Link>
+          )}
+          {acao === "carrinho" && (
+            <button type="button" onClick={onAdd} disabled={busy} aria-label="Adicionar ao carrinho" className={BOTAO}>
               {busy ? <Spinner className="animate-spin text-lg" /> : <Plus weight="bold" className="text-lg" />}
             </button>
           )}

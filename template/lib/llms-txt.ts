@@ -34,7 +34,7 @@ export function montarLlmsTxt(produtos: CatalogProductItem[], o: OpcoesLlms): st
     for (const p of produtos.slice(0, max)) {
       // Preço e disponibilidade saem do MESMO mapeamento que desenha a vitrine: o esgotado do
       // painel aparece aqui sozinho, sem ninguém manter uma segunda lista.
-      const detalhe = [p.displayPrice, p.soldOut ? "esgotado" : null, p.weight || null].filter(Boolean).join(" · ");
+      const detalhe = [p.fromPrice ? `a partir de ${p.displayPrice}` : p.displayPrice, p.soldOut ? "esgotado" : null, p.weight || null].filter(Boolean).join(" · ");
       linhas.push(`- [${p.title}](${link(`/produto/${encodeURIComponent(p.slug)}`)})${detalhe ? `: ${detalhe}` : ""}`);
     }
     if (produtos.length > max) {
