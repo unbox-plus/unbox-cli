@@ -1,5 +1,29 @@
 ## Changelog
 
+### v0.34.0 — o build da loja cabe no limite de chamadas da API de parceiros
+
+**O `next build` deixa de gastar o limite da api key do parceiro.** O limite é de 600 chamadas em 60 s por api key, e
+a chave vale para todas as lojas do parceiro: um build que passava dele levava 403 por cerca de 1 minuto, e as outras
+lojas do parceiro também. Medido com 100 produtos num gateway local (sem kit, oferta nem editor): de 233 chamadas, com
+pico de 201 num segundo, para 119, com até 4 por segundo depois da partida dos workers.
+
+- Teto de 4 chamadas por segundo somando os workers, só no `next build`. `UNBOX_BUILD_CHAMADAS_POR_SEGUNDO` muda o
+  valor. O build fica cerca de 20 a 35 s mais longo.
+- Páginas que pedem o mesmo dado ao mesmo tempo (loja, categorias, catálogo, produto, kit) esperam uma chamada só.
+- `@unbox-plus/sdk` em `^0.6.0`, que reconhece o bloqueio (`UNBOX_RATE_LIMITED`), não o repete e fica 60 s sem
+  chamar a API no mesmo processo.
+
+**Na loja, o bloqueio tem resposta própria:** 503 com `Retry-After` e `code: "UNBOX_RATE_LIMITED"`, e o comprador lê
+"Muitos acessos à loja neste momento. Aguarde um minuto e tente de novo."
+
+**`/sitemap.xml` e `/llms.txt` não saem mais sem produtos quando o catálogo não responde.** Com credenciais, o build
+falha e, em produção, o cache mantém a versão anterior. Antes a versão sem produtos ficava em cache por 1 hora.
+
+**Comandos da CLI:** login barrado pelo limite não diz mais que o usuário ou a senha foram recusados, e `deploy`,
+`provision`, `publish` e `rollback` esperam o bloqueio passar ou dizem para rodar de novo em 1 minuto.
+
+Loja já no ar não recebe isto sozinha: a ficha está em `MIGRACAO.md`, seção 0.34.0.
+
 ### v0.33.1 — kit da Unbox na listagem: preço do kit, categoria certa e o "+" que leva à página do kit
 
 **O card do kit deixa de tratar o kit como produto simples.** Kit é o produto `KIT` da Unbox ("Kits (bundle)" no

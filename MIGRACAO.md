@@ -77,7 +77,7 @@ De 0.22.0 em diante, refatorar, salvo três ou mais sinais da loja (os números 
 
 ---
 
-## próxima
+## 0.34.0
 ### Template
 + lib/ritmo-do-build.ts
 ~ .env.example
@@ -93,8 +93,8 @@ De 0.22.0 em diante, refatorar, salvo três ou mais sinais da loja (os números 
   api key é do PARCEIRO, então o bloqueio de ~1 min derrubava também as outras lojas dele em produção. Sintoma no
   build: `Error [UnboxError]: 403 Forbidden` no prerender e `signIn: 403 Forbidden`, com credenciais certas.
   Medido com 100 produtos contra `tools/gateway-falso.mjs` (sem editor e sem kits, então é o piso de uma loja
-  real): de 233 chamadas, com pico de 201 num segundo, para 119, com até 4 por segundo depois da partida (7 no
-  primeiro segundo). O build fica ~20 a 35 s mais longo. Isso quase não cresce com o catálogo: só os 100 primeiros
+  real): de 233 chamadas, com pico de 201 num segundo, para 119, com até 4 por segundo depois da partida
+  dos workers (7 nela). O build fica ~20 a 35 s mais longo. Isso quase não cresce com o catálogo: só os 100 primeiros
   produtos nascem no build, e o sitemap e o llms.txt somam 1 chamada cada a cada 100 produtos.
 - `package.json`: `@unbox-plus/sdk` em `^0.6.0` e `npm install`. A 0.6.0 reconhece o bloqueio (`UNBOX_RATE_LIMITED`),
   não o repete, fecha uma pausa de 60 s no processo e traz o teto `maxRequestsPerSecond`.
