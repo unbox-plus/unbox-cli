@@ -34,6 +34,11 @@ export const unbox = connectUnboxStore(() => ({
   pass: serverEnv.pass,
   shopId: serverEnv.shopId,
   shopSlug: serverEnv.shopSlug,
+  // Token PURO no Authorization, como diz a doc da API de parceiros. Sem isto o SDK mede o formato por
+  // processo: antes da primeira mutação faz uma consulta a mais, e uma leitura recusada é repetida no
+  // outro formato. Num bloqueio do WAF (403 por excesso de chamadas da api key do PARCEIRO) isso
+  // dobrava as chamadas de cada worker do build justamente enquanto a API estava bloqueada.
+  authScheme: "raw",
 }));
 
 /** shopId/shopSlug resolvidos (o `.env` ganha; senão saem do claim do token). */
