@@ -144,7 +144,10 @@ export async function waitOperation({ api, isMine, requestedAt, rotulo, out, sle
       if (fim) return { view: ultima, outcome: fim };
     } catch (e) {
       if (FATAIS.has(e?.code)) throw e;
-      if (++falhas >= limites.falhasDeLeitura) {
+      // O limite de chamadas da api key bloqueia por ~1 min, e nesse tempo o SDK nem vai à rede: as
+      // leituras falhariam todas e esgotariam as tentativas com a operação andando normalmente. Elas
+      // não contam; quem segura o laço é o teto, como em qualquer espera.
+      if (e?.code !== "UNBOX_RATE_LIMITED" && ++falhas >= limites.falhasDeLeitura) {
         throw new CliError(`${rotulo} segue na Unbox, mas não consegui acompanhá-la (${e.message}).`, e.code ?? "PRODUCAO_CONSULTA_FALHOU");
       }
     }

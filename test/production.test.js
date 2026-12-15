@@ -49,6 +49,14 @@ test("leituras falhando seguidas: desiste dizendo que a operação segue", async
   assert.equal(r.leituras(), 6);
 });
 
+test("limite de chamadas da api key: as leituras bloqueadas não esgotam as tentativas", async () => {
+  const bloqueio = () => Object.assign(new Error("bloqueada"), { code: "UNBOX_RATE_LIMITED" });
+  const r = roda([...Array.from({ length: 8 }, bloqueio), view(op("SUCCESS"), "PUBLISHED")]);
+  const { outcome: fim } = await r.p;
+  assert.equal(fim, "SUCCESS");
+  assert.equal(r.leituras(), 9);
+});
+
 test("erro fatal (sem permissão) propaga na hora", async () => {
   const r = roda([Object.assign(new Error("sem permissão"), { code: "MISSING_PERMISSION" })]);
   await assert.rejects(r.p, (e) => e.code === "MISSING_PERMISSION");

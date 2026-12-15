@@ -64,7 +64,9 @@ const NAO_SAIU = /ENOTFOUND|ECONNREFUSED|EAI_AGAIN/;
 const SESSAO_RECUSADA = /No authenticated user/i;
 
 /** Recusas em que nada chegou ao rollback: não há o que consultar. */
-const RECUSAS = new Set(["MISSING_PERMISSION", "SIGN_IN_FAILED", "API_KEY_RECUSADA"]);
+// UNBOX_RATE_LIMITED: o limite de chamadas da api key barra o pedido antes da API, então ele não está
+// em voo; a mensagem do erro já diz para esperar ~1 min e rodar de novo.
+const RECUSAS = new Set(["MISSING_PERMISSION", "SIGN_IN_FAILED", "API_KEY_RECUSADA", "UNBOX_RATE_LIMITED"]);
 
 const esperaPadrao = (ms) => new Promise((r) => setTimeout(r, ms));
 
