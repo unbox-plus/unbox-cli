@@ -2,7 +2,7 @@
 // nunca vaza segredo, traduz erro da Unbox em mensagem amigável.
 import "server-only";
 import { NextResponse } from "next/server";
-import { friendlyError, invalidAddressMessage, UnboxError } from "@unbox-plus/sdk";
+import { friendlyError, invalidAddressMessage, isRateLimited, UnboxError, UNBOX_RATE_LIMITED } from "@unbox-plus/sdk";
 
 export function ok<T>(data: T, init?: ResponseInit) {
   return NextResponse.json(data as any, init);
@@ -32,6 +32,12 @@ export function failFrom(e: unknown, status = 400, context?: Record<string, unkn
     quando: new Date().toISOString(),
   }));
   if (raw === "UNAUTHENTICATED") return fail("Sessão expirada. Entre novamente.", 401);
+  // Limite de chamadas da api key da Unbox: dura cerca de 1 minuto e o pedido não chegou à API. 503 com
+  // `Retry-After`, e não o status de quem chamou: é passageiro e não é defeito desta requisição. O `code`
+  // estável separa o caso no log e no cliente (o texto do erro seria só "403 Forbidden").
+  if (isRateLimited(e)) {
+    return NextResponse.json({ error: friendlyError(e), code: UNBOX_RATE_LIMITED }, { status: 503, headers: { "Retry-After": "60" } });
+  }
   // A Unbox diz QUAL campo do endereço recusou (`invalidAddressFields`), e o SDK traduz o nome
   // técnico para o do formulário. Sem isso, a pessoa lê "endereço inválido", não sabe o que
   // corrigir e desiste (caso real em produção).
