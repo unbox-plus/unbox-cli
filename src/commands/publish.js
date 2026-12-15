@@ -320,6 +320,9 @@ async function publica({ api, sha, eTopo, st, dir, estado, out, sleep, now, deps
       resp = (await api.request(PUBLICAR, { input: { commitSha: sha } })).publishCustomStorefront;
       break;
     } catch (e) {
+      // Limite de chamadas da api key: o pedido não chegou à API, e repetir em 3 s cairia no mesmo
+      // bloqueio (~1 min). A mensagem do erro já diz para esperar e rodar de novo.
+      if (e?.code === "UNBOX_RATE_LIMITED") throw e;
       const codigo = backendCode(e);
       if (codigo === PRODUCTION_BUSY) {
         const agora = await ocupada(acompanhaComo, { podeRepetir: !repetiuOcupada });

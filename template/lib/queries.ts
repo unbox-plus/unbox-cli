@@ -7,12 +7,34 @@ import { withStoreClient, getShopContext } from "./unbox";
 
 const TTL = 300; // 5 min
 
+// UMA CHAMADA EM VOO POR CHAVE, POR PROCESSO, só em volta da ida à rede, DENTRO do `unstable_cache`.
+// O `unstable_cache` não segura pedido em voo: com o cache frio, oito páginas pedindo a loja ao mesmo
+// tempo saem oito vezes para a API. No `next build` cada worker renderiza várias páginas por vez, e na
+// Vercel o cache do build é só memória, um por worker: a loja, as tags e o catálogo saíam uma vez por
+// PÁGINA (medido com 100 produtos: 234 chamadas, pico de 196 num segundo). A api key é do PARCEIRO e o
+// limite dela (600 por minuto) vale para todas as lojas dele.
+// Tem de ficar DENTRO: é o `unstable_cache`, chamado por cada página, que registra nela as tags e o
+// `revalidate` e lê o cache com o contexto da request dela. Por fora, quem pegava a chamada de outra
+// página ficava sem as tags e podia sair sem ISR. Aqui dentro, só a falta de cache simultânea vira uma
+// chamada; o acerto de cache é o de sempre. Cada um recebe a SUA cópia do resultado. A falha é repassada
+// a todos os que esperavam e sai do mapa na hora: o próximo pedido tenta de novo.
+const emVoo = new Map<string, Promise<unknown>>();
+async function umaEmVoo<T>(chave: string, buscar: () => Promise<T>): Promise<T> {
+  let p = emVoo.get(chave) as Promise<T> | undefined;
+  if (!p) {
+    p = buscar().finally(() => emVoo.delete(chave));
+    emVoo.set(chave, p);
+  }
+  return structuredClone(await p);
+}
+
 export const getShopData = cache(
   unstable_cache(
-    async () => {
-      const { shopSlug } = await getShopContext();
-      return withStoreClient((c) => c.getShop(shopSlug));
-    },
+    () =>
+      umaEmVoo("shop", async () => {
+        const { shopSlug } = await getShopContext();
+        return withStoreClient((c) => c.getShop(shopSlug));
+      }),
     ["unbox-shop"],
     { revalidate: TTL, tags: ["shop"] },
   ),
@@ -20,7 +42,7 @@ export const getShopData = cache(
 
 export const getTopTags = cache(
   unstable_cache(
-    async () => withStoreClient((c) => c.getTags()),
+    () => umaEmVoo("tags", () => withStoreClient((c) => c.getTags())),
     ["unbox-top-tags"],
     { revalidate: 600, tags: ["tags"] },
   ),
@@ -28,7 +50,7 @@ export const getTopTags = cache(
 
 export const getPaymentMethods = cache(
   unstable_cache(
-    async () => withStoreClient((c) => c.getPaymentMethods()),
+    () => umaEmVoo("payment-methods", () => withStoreClient((c) => c.getPaymentMethods())),
     ["unbox-payment-methods"],
     { revalidate: TTL, tags: ["shop"] },
   ),
@@ -45,7 +67,7 @@ export const getCatalog = cache((opts: {
   sortBy?: string; sortOrder?: "asc" | "desc";
 } = {}) =>
   unstable_cache(
-    () => withStoreClient((c) => c.getCatalog(opts)),
+    () => umaEmVoo(`catalog:${JSON.stringify(opts)}`, () => withStoreClient((c) => c.getCatalog(opts))),
     ["unbox-catalog", JSON.stringify(opts)],
     { revalidate: TTL, tags: ["catalog"] },
   )(),
@@ -55,7 +77,7 @@ export const getCatalog = cache((opts: {
 // request via cache() — a PDP busca o mesmo slug em generateMetadata e no corpo da página.
 export const getProductBySlug = cache((slug: string) =>
   unstable_cache(
-    () => withStoreClient((c) => c.getProductBySlug(slug)),
+    () => umaEmVoo(`product:${slug}`, () => withStoreClient((c) => c.getProductBySlug(slug))),
     ["unbox-product", slug],
     { revalidate: TTL, tags: ["catalog", `product:${slug}`] },
   )(),
@@ -64,7 +86,7 @@ export const getProductBySlug = cache((slug: string) =>
 // Itens e cota do kit (só PDP de kit). Mesmo cache do produto: some junto na revalidação do catálogo.
 export const getKit = cache((productId: string) =>
   unstable_cache(
-    () => withStoreClient((c) => c.getProductKit(productId)),
+    () => umaEmVoo(`kit:${productId}`, () => withStoreClient((c) => c.getProductKit(productId))),
     ["unbox-kit", productId],
     { revalidate: TTL, tags: ["catalog", `kit:${productId}`] },
   )(),

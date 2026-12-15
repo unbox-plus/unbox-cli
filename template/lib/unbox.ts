@@ -17,6 +17,7 @@
 import "server-only";
 import { connectUnboxStore, type UnboxClient, type UnboxCustomerClient } from "@unbox-plus/sdk";
 import { serverEnv } from "./config";
+import { chamadasPorSegundoDoBuild, emBuild, ESPERA_MAXIMA_NA_FILA_MS, WORKERS_DO_BUILD } from "./ritmo-do-build";
 
 /**
  * A loja: um signIn, o token em cache no módulo, re-signin quando vence.
@@ -34,6 +35,17 @@ export const unbox = connectUnboxStore(() => ({
   pass: serverEnv.pass,
   shopId: serverEnv.shopId,
   shopSlug: serverEnv.shopSlug,
+  // Token PURO no Authorization, como diz a doc da API de parceiros. Sem isto o SDK mede o formato por
+  // processo: antes da primeira mutação faz uma consulta a mais, e uma leitura recusada é repetida no
+  // outro formato. Num bloqueio do WAF (403 por excesso de chamadas da api key do PARCEIRO) isso
+  // dobrava as chamadas de cada worker do build justamente enquanto a API estava bloqueada.
+  authScheme: "raw",
+  // Só no `next build`: um teto de chamadas por segundo em cada worker, para o build inteiro não passar
+  // do orçamento dele no limite da api key do parceiro (ver lib/ritmo-do-build.ts). Uma chamada que
+  // esperar a vez mais que `maxQueueWaitMs` falha com UNBOX_QUEUE_TIMEOUT, e a página falha com ela.
+  ...(emBuild()
+    ? { maxRequestsPerSecond: chamadasPorSegundoDoBuild() / WORKERS_DO_BUILD, maxQueueWaitMs: ESPERA_MAXIMA_NA_FILA_MS }
+    : {}),
 }));
 
 /** shopId/shopSlug resolvidos (o `.env` ganha; senão saem do claim do token). */

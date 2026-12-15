@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { loadAllCatalogItems } from "@/lib/unbox";
 import { getTopTags } from "@/lib/queries";
+import { mockupOr } from "@/lib/mockup";
 // PÁGINAS DO LOJISTA (foundation 13): o que ele publicou entra aqui, e só o que está no ar.
 import { artigosVisiveis, colecoesEmProducao, pararSeALeituraFalhou, todasAsPaginasVisiveis } from "@/lib/paginas-publicadas";
 import { rotaDeColecao } from "@/lib/editable/server";
@@ -16,30 +17,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   // produtos (paginado por offset até hasNextPage===false; só os visíveis — doc 10)
-  let products: MetadataRoute.Sitemap = [];
-  try {
-    const items = await loadAllCatalogItems();
-    products = items
-      .map((n: any) => n.product)
-      .filter((p: any) => p && p.isVisible !== false && p.slug)
-      .map((p: any) => ({
-        url: `${siteUrl}/produto/${encodeURIComponent(p.slug)}`,
-        changeFrequency: "weekly" as const,
-        priority: 0.8,
-      }));
-  } catch {
-    /* falha de rede não deve quebrar o sitemap inteiro */
-  }
+  // Leitura do catálogo que não volta, COM credenciais, relança (mockupOr): o sitemap é uma
+  // afirmação e o ISR o guarda por 1 h. Engolir o erro publicava um sitemap sem nenhum produto, que o
+  // buscador lê como "saíram todos"; relançando, o ISR mantém o anterior e o build mostra a falha (inclusive o limite de chamadas da
+  // api key, que no build é o caso esperado de falha).
+  const items = await mockupOr(loadAllCatalogItems(), [] as any[], "sitemap/catalogo");
+  const products: MetadataRoute.Sitemap = items
+    .map((n: any) => n.product)
+    .filter((p: any) => p && p.isVisible !== false && p.slug)
+    .map((p: any) => ({
+      url: `${siteUrl}/produto/${encodeURIComponent(p.slug)}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    }));
 
-  let categories: MetadataRoute.Sitemap = [];
-  try {
-    const tags = await getTopTags();
-    categories = (tags as any[])
-      .filter((t) => t.isVisible !== false && t.slug)
-      .map((t) => ({ url: `${siteUrl}/categoria/${encodeURIComponent(t.slug)}`, changeFrequency: "weekly" as const, priority: 0.6 }));
-  } catch {
-    /* idem */
-  }
+  const tags = await mockupOr(getTopTags(), [] as any[], "sitemap/tags");
+  const categories: MetadataRoute.Sitemap = (tags as any[])
+    .filter((t) => t.isVisible !== false && t.slug)
+    .map((t) => ({ url: `${siteUrl}/categoria/${encodeURIComponent(t.slug)}`, changeFrequency: "weekly" as const, priority: 0.6 }));
 
   // ── PÁGINAS E ARTIGOS DO LOJISTA ─────────────────────────────────────────────────────────────
   // O sitemap é uma AFIRMAÇÃO: cada URL aqui responde 200, é canônica e mudou quando o `lastmod` diz

@@ -36,46 +36,67 @@ o que o lojista ou o cliente passa a ver diferente, e a escolha migrar × manter
 o que custou numa migração real (ou "nenhuma conhecida"); a próxima migração acrescenta aqui
 ```
 
-Mudança que entra em `develop` antes de a versão existir vai numa seção `## próxima`, no topo, com os mesmos
-cinco títulos; quem fecha a versão a renomeia para `## X.Y.Z` (é o passo 3 do release em `CLAUDE.md`). A CLI
-ignora essa seção (o parser só lê título com número), e o gate `check-migracao` recusa pacote e release enquanto
-ela existir, para a ficha nunca apontar para uma versão que ainda não saiu nem ficar sem número depois de sair.
-
-Onde está "(inferido)" nas seções antigas, o CHANGELOG não tinha o parágrafo e a lista veio do `git diff`.
-
-## Refatorar ou refazer: a régua de corte
-
-Abaixo de **0.22.0, refazer** (`unbox create` novo e portar `public/brand/`, fontes, tokens de cor, `marca/`,
-redirects e as seções, páginas e PDP próprias, tal qual, embrulhadas em primitivos): a 0.22.0 trocou a API inteira,
-entre 0.21.0 e 0.22.0 há dez consertos encadeados nos mesmos arquivos, e abaixo de 0.21.0 o próprio CHANGELOG diz
-"mais barato regerar". Distância medida (fração do template atual que mudou desde um template puro daquela versão):
-0.22.0 = 0,44; 0.21.3 = 0,50; 0.20.1 = 0,64; 0.17.1 = 0,74.
-
-Nos dois caminhos a meta de layout é a mesma: a loja sai igual à que entrou (mesmas seções, copy, imagens e
-comportamento em 1440 e 390), comparada contra as capturas que a análise tira antes de qualquer mudança. Só muda
-de aparência o que o dono da loja escolheu migrar nas "Mudanças de comportamento". Quando primitivo e layout
-conflitam, o layout ganha e o componente fica registrado como "sem primitivo, por fidelidade"; os 80% do gate são
-meta, não restrição. A execução, refatorando ou refazendo, começa por um plano por bloco (origem de cada arquivo,
-critério de pronto por comando, lógica própria que muda de lugar), revisado por um agente adversarial e aprovado
-pelo usuário antes do primeiro arquivo.
-
-De 0.22.0 em diante, refatorar, salvo três ou mais sinais da loja (os números são do script da skill):
-`reescrita ≥ 10`, `fracao_em_conflito ≥ 0,4`, `foundation_editada_a_mao > 0`,
-`integracao_com_logica_propria ≥ 1` com base < 0.25.0, `sem_primitivo ≥ 30` e `rotas_sem_declaracao ≥ 8`.
-
-### Custo por salto (ordem de grandeza, loja com customização média)
-
-| Salto | Refatorar | O que pesa |
-|---|---|---|
-| 0.24.0 → atual | 1,5 a 2 dias | SDK (~30 arquivos de import; lógica em `store.ts`), conta/assinaturas (cópia), docs |
-| 0.23.0 → atual | + 0,5 dia | LPs por público, `catalog-client` novo, `moldura-da-loja` |
-| 0.22.x → atual | + 1 dia | home para `PaginaInicial`, borda do público, `/api/unbox/publicos` |
-| 0.21.x → atual | + 1 a 2 dias e o merge dos dez consertos | a régua manda refazer |
-| < 0.21.0 | não refatore | refazer |
-| Editor até 80% | 0,1 dia por componente sem primitivo + 0,5 dia para rotas, colisões e gate | igual nos dois caminhos |
-| Refazer (qualquer base) | 1 a 2 dias de scaffold + marca + redirects, mais o editor | as seções próprias nascem com primitivos |
-
----
+Mudança que entra em `develop` antes de a versão existir vai numa seção `## próxima
+### Template
++ lib/ritmo-do-build.ts
+~ .env.example
+~ app/llms.txt/route.ts
+~ app/sitemap.ts
+~ lib/api.ts
+~ lib/queries.ts
+~ lib/unbox.ts
+~ next.config.ts
+~ package.json (`@unbox-plus/sdk` ^0.6.0)
+### Loja já gerada
+- **Por que migrar:** o `next build` disparava o limite da API de parceiros: 600 chamadas em 60 s por api key, e a
+  api key é do PARCEIRO, então o bloqueio de ~1 min derrubava também as outras lojas dele em produção. Sintoma no
+  build: `Error [UnboxError]: 403 Forbidden` no prerender e `signIn: 403 Forbidden`, com credenciais certas.
+  Medido com 100 produtos contra `tools/gateway-falso.mjs` (sem editor e sem kits, então é o piso de uma loja
+  real): de 233 chamadas, com pico de 201 num segundo, para 119, com até 4 por segundo depois da partida (7 no
+  primeiro segundo). O build fica ~20 a 35 s mais longo. Isso quase não cresce com o catálogo: só os 100 primeiros
+  produtos nascem no build, e o sitemap e o llms.txt somam 1 chamada cada a cada 100 produtos.
+- `package.json`: `@unbox-plus/sdk` em `^0.6.0` e `npm install`. A 0.6.0 reconhece o bloqueio (`UNBOX_RATE_LIMITED`),
+  não o repete, fecha uma pausa de 60 s no processo e traz o teto `maxRequestsPerSecond`.
+- `lib/ritmo-do-build.ts`: copiar.
+- `lib/unbox.ts`: reaplicar em `connectUnboxStore` a linha `authScheme: "raw"` (tira a consulta extra antes da
+  primeira mutação e a repetição de leitura recusada no outro formato do Authorization) e o bloco `...(emBuild() ?
+  { maxRequestsPerSecond, maxQueueWaitMs } : {})`, com o import de `lib/ritmo-do-build.ts`.
+- `next.config.ts`: reaplicar `experimental: { cpus: WORKERS_DO_BUILD, staticGenerationMaxConcurrency:
+  PAGINAS_POR_WORKER }` e o import. Loja que já tinha um `experimental`: juntar as chaves, não substituir. O teto de
+  cada worker é o total dividido pelos workers, e as páginas de cada um esperam na mesma fila.
+- `app/sitemap.ts` e `app/llms.txt/route.ts`: trocar o `try/catch` e o `.catch(() => [])` por `mockupOr`, como nas
+  páginas. Com a API indisponível, as duas rotas saíam sem produtos e ficavam assim em cache por 1 h.
+- `lib/queries.ts`: reaplicar `umaEmVoo` e passá-lo DENTRO do `unstable_cache` de cada fetcher compartilhado
+  (`getShopData`, `getTopTags`, `getPaymentMethods`, `getCatalog`, `getProductBySlug`, `getKit`), só em volta da
+  chamada à API. Por fora do `unstable_cache` a página que espera fica sem as tags e pode sair sem ISR. Na loja que
+  criou fetcher próprio de dado repetido entre páginas, passar por ele também.
+- `lib/api.ts`: reaplicar o ramo `isRateLimited(e)` em `failFrom` (503 com `Retry-After: 60` e `code:
+  "UNBOX_RATE_LIMITED"`).
+- **Código da loja que chama a API em toda página** (exemplo real: a cotação de frete grátis no chrome) pesa no
+  build tanto quanto o template inteiro. Tire da geração estática: busque no cliente, ou atrás de
+  `unstable_cache` com `umaEmVoo` dentro e chave fixa. Chamada feita fora do `@unbox-plus/sdk` não passa pelo teto.
+### Ambiente
+- entra `UNBOX_BUILD_CHAMADAS_POR_SEGUNDO` (opcional, padrão 4): o teto do build somando os workers. Baixe para um
+  parceiro que faz vários builds ao mesmo tempo. Só vale no `next build`. Medido com 1: 100 produtos em ~2 min 15 s
+  a mais, sem falhar; abaixo disso, página com muitas chamadas pode passar da espera da fila.
+### Mudanças de comportamento
+- **Bloqueio da API em produção** (vem com o SDK 0.6.0; não há como manter o comportamento antigo sem ficar na 0.5):
+  depois de um bloqueio, a função que o recebeu passa 60 s sem chamar a API, e o comprador lê "Muitos acessos à loja
+  neste momento. Aguarde um minuto e tente de novo." no lugar da mensagem genérica de erro. O pedido não chega a
+  ser criado (o bloqueio é na frente da API), então o botão de pagar volta a funcionar.
+- Em produção, faltas de cache simultâneas do mesmo dado na mesma função viram uma chamada só; tags, frescor e ISR de
+  cada página continuam os mesmos (conferido no build: toda página mantém as tags e o `revalidate` de 300 s).
+- Build bloqueado mesmo assim (outro build do parceiro ao mesmo tempo): ele falha na primeira página, no sitemap ou
+  no llms.txt que não conseguiu o dado, com `403 Forbidden (api key bloqueada...)`, em vez de publicar algo vazio.
+  Rode de novo depois de ~1 minuto.
+- **Sitemap e llms.txt com a API indisponível:** antes saíam só com as páginas fixas e ficavam 1 h assim em cache;
+  agora o build falha e, em produção, o ISR mantém a versão anterior. Migrar é o recomendado; manter o antigo só se a
+  loja preferir um sitemap incompleto a um build que falha.
+### Armadilhas
+- Nunca medir o build contra a chave de um parceiro real: a medição pode disparar o bloqueio nas lojas dele.
+  Use `tools/gateway-falso.mjs` do repositório da CLI, com `NOW_BUILDER=1` no build (e `--limite N` para imitar o
+  bloqueio).
+- Mudar `experimental.cpus` à mão no `next.config.ts` sem mudar `lib/ritmo-do-build.ts` passa do teto.
 
 ## 0.33.1
 ### Template

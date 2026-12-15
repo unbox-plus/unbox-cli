@@ -114,6 +114,7 @@ gate do `prepack` recusa dizendo isso, mas é mais barato não chegar lá.
 |---|---|
 | `check-template-neutro.mjs` | gate do `prepack`: bloqueia o empacotamento se a foundation tiver vocabulário de um ramo específico ou nome de cliente, comentário incluído. Também reprova travessão no texto que o wizard imprime e dependência local (`file:`) no `package.json` |
 | `partner-api-smoke.mjs` | smoke test da conexão com a Partners API contra um ambiente real (ver `tools/LEIA-ME.md`) |
+| `gateway-falso.mjs`, `medir-chamadas.mjs` | medem as chamadas à API de parceiros de um `next build` sem tocar na API: o gateway responde ao SDK com um catálogo sintético e grava cada chamada; o outro dá total, por operação e pico em 60 s e em 1 s. Nunca meça o build contra uma chave real: o limite é por api key do parceiro e o bloqueio pega as lojas dele em produção. Rode o build com `NOW_BUILDER=1` para o cache se comportar como na Vercel. O catálogo sintético não tem kit, oferta nem editor: o número é o piso de uma loja real |
 | `notion-doc.mjs` | gera a página do Notion a partir do `CHANGELOG.md` e do `package.json` |
 | `check-migracao.mjs` | o gate da ficha de migração: a versão do `package.json` tem seção em `MIGRACAO.md` e os marcadores de `src/version-markers.json` batem no template (roda no `prepack` e no release) |
 | `cli-version-lojas.sh` | lista, pela API do GitHub, a versão do template de cada loja que um token enxerga |

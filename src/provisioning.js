@@ -30,6 +30,8 @@ export const LIMITES = {
   teto: 30 * 60 * 1000,
   /** Leituras seguidas que podem falhar por rede antes de desistir. */
   falhasDeLeitura: 3,
+  /** Quanto tempo seguido as leituras podem esbarrar no limite de chamadas da api key (o bloqueio dura ~1 min). */
+  bloqueio: 3 * 60 * 1000,
 };
 
 export const PASSOS = {
@@ -72,10 +74,21 @@ export async function provisionAndWait({ api, key, rotate, out, sleep = esperaPa
   };
 
   async function ler() {
+    let bloqueadaDesde = null;
     for (let falhas = 0; ; falhas++) {
       try {
         return (await api.request(LER)).customStorefront;
       } catch (e) {
+        // Limite de chamadas da api key (que é do parceiro: outra loja dele pode tê-lo gastado). O
+        // provisionamento segue no servidor; a leitura espera o bloqueio passar sem contar como falha.
+        if (e?.code === "UNBOX_RATE_LIMITED") {
+          bloqueadaDesde ??= now();
+          if (now() - bloqueadaDesde < limites.bloqueio) {
+            falhas--;
+            await sleep(limites.intervalo);
+            continue;
+          }
+        }
         if (!transitorio(e) || falhas + 1 >= limites.falhasDeLeitura) {
           if (transitorio(e)) {
             throw new CliError(

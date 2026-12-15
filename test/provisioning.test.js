@@ -166,7 +166,7 @@ test("falha de rede na mutation: repete uma vez", async () => {
 });
 
 test("backendCode: lê da mensagem e da cause, inclusive o código de 43 caracteres e o do Joi", () => {
-  const sdk = { isMissingPermissionError: () => false, isUnboxTimeout: () => false };
+  const sdk = { isMissingPermissionError: () => false, isUnboxTimeout: () => false, isRateLimited: () => false };
   const doSdk = Object.assign(new Error(COD("ALREADY_PROVISIONED")), { errors: [{ message: COD("ALREADY_PROVISIONED") }] });
   const traduzido = toPartnerApiError(doSdk, { sdk, endpoint: "x" });
   assert.notEqual(traduzido.code, COD("ALREADY_PROVISIONED")); // o code do cliente corta em 40
@@ -174,4 +174,41 @@ test("backendCode: lê da mensagem e da cause, inclusive o código de 43 caracte
   assert.equal(backendCode(new Error("deployPublicKey must be a single-line ssh-ed25519 or ssh-rsa public key")), COD("INVALID_DEPLOY_PUBLIC_KEY"));
   assert.equal(backendCode(new Error("outra coisa")), undefined);
   assert.equal(NON_RETRYABLE.size, 8);
+});
+
+test("limite de chamadas da api key nas leituras: espera o bloqueio passar sem contar como falha", async () => {
+  let t = 0;
+  let leituras = 0;
+  const api = {
+    async request(query) {
+      if (/^mutation/.test(query)) return { provisionCustomStorefront: sf("PROVISIONING") };
+      leituras++;
+      // a leitura inicial passa; depois, 1 minuto de bloqueio (12 leituras a cada 5 s) e READY
+      if (leituras === 1) return { customStorefront: null };
+      if (leituras <= 13) throw Object.assign(new Error("bloqueada"), { code: "UNBOX_RATE_LIMITED" });
+      return { customStorefront: sf("READY") };
+    },
+  };
+  const r = await provisionAndWait({
+    api, key: { keyPath: "/k0", pubPath: "/k0.pub", publicKey: "ssh-ed25519 CHAVE0" }, rotate: () => assert.fail("não gira"),
+    out: { progress() {}, warn() {} }, sleep: async (ms) => { t += ms; }, now: () => t,
+  });
+  assert.equal(r.storefront.status, "READY");
+});
+
+test("bloqueio que não passa: desiste depois do limite de espera, com o código do bloqueio", async () => {
+  let t = 0;
+  let leituras = 0;
+  const api = {
+    async request(query) {
+      if (/^mutation/.test(query)) return { provisionCustomStorefront: sf("PROVISIONING") };
+      if (++leituras === 1) return { customStorefront: null };
+      throw Object.assign(new Error("bloqueada"), { code: "UNBOX_RATE_LIMITED" });
+    },
+  };
+  await assert.rejects(provisionAndWait({
+    api, key: { keyPath: "/k0", pubPath: "/k0.pub", publicKey: "ssh-ed25519 CHAVE0" }, rotate: () => assert.fail("não gira"),
+    out: { progress() {}, warn() {} }, sleep: async (ms) => { t += ms; }, now: () => t,
+  }), (e) => e.code === "UNBOX_RATE_LIMITED");
+  assert.ok(t >= 3 * 60 * 1000 && t < 5 * 60 * 1000, `desistiu em ${t} ms`);
 });

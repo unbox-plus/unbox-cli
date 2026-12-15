@@ -193,6 +193,21 @@ test("403 sem errors[] (api key errada): HTTP_403, e não MISSING_PERMISSION", a
   assert.equal(chamadas.filter((c) => !c.signIn).length, 1, "sem repetição");
 });
 
+// O bloqueio fecha, no SDK, uma pausa de 60 s por api key e por processo: a chave daqui é só deste teste,
+// para a pausa não alcançar os testes seguintes do arquivo.
+test("login bloqueado pelo limite da API: UNBOX_RATE_LIMITED, sem culpar usuário e senha", async () => {
+  respostas.signIn = [() => json({ errors: [{ errorType: "WAFForbiddenException", message: "403 Forbidden" }] }, 403)];
+  const { out } = saida();
+  const api = await createPartnerApi({ env: { ...ENV, UNBOX_PARTNER_API_KEY: "da2-chave-bloqueada" }, out });
+  await assert.rejects(api.request("query { customStorefront { status } }"), (e) => {
+    assert.equal(e.code, "UNBOX_RATE_LIMITED");
+    assert.match(e.message, /cerca de 1 minuto/);
+    assert.doesNotMatch(e.message, /UNBOX_PASS|recusou o login/);
+    return true;
+  });
+  assert.equal(chamadas.length, 1, "sem nova tentativa");
+});
+
 // Respostas medidas no stage (AppSync de parceiros apontando para o Core de stage).
 test("api key recusada pelo gateway no login: API_KEY_RECUSADA, sem culpar usuário e senha", async () => {
   respostas.signIn = [() => json({ data: null, errors: [{ errorType: "UnauthorizedException", message: "You are not authorized to make this call." }] }, 401)];

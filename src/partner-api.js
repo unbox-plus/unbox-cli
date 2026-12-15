@@ -37,6 +37,16 @@ export function toPartnerApiError(e, { sdk, endpoint }) {
   if (e instanceof CliError) return e;
   if (sdk.isMissingPermissionError(e)) return new PartnerApiError(MISSING_PERMISSION_MESSAGE, "MISSING_PERMISSION", e);
 
+  // Limite de chamadas da API de parceiros: é por api key, e a chave é do PARCEIRO, então quem gastou o
+  // limite pode ter sido outro build ou as lojas dele no ar. Vem antes do ramo do signIn: um login
+  // bloqueado chega como "signIn: 403 Forbidden", e lá viraria "recusou o login com UNBOX_USER/UNBOX_PASS",
+  // mandando trocar a senha que está certa. A requisição não chegou à API (o bloqueio é na frente dela).
+  if (sdk.isRateLimited(e)) {
+    return new PartnerApiError(
+      "A Partners API bloqueou a UNBOX_PARTNER_API_KEY por excesso de chamadas. O limite é da chave do parceiro, somando todas as lojas dele, e o bloqueio dura cerca de 1 minuto: espere e rode de novo (esta chamada não chegou à API).",
+      sdk.UNBOX_RATE_LIMITED, e);
+  }
+
   const timeout = sdk.isUnboxTimeout(e)
     || e?.name === "TimeoutError" || e?.name === "AbortError";
   if (timeout) return new PartnerApiError(`A Unbox não respondeu dentro do prazo (${endpoint}). Tente de novo.`, "TIMEOUT", e);
