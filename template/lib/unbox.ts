@@ -17,6 +17,7 @@
 import "server-only";
 import { connectUnboxStore, type UnboxClient, type UnboxCustomerClient } from "@unbox-plus/sdk";
 import { serverEnv } from "./config";
+import { chamadasPorSegundoDoBuild, emBuild, WORKERS_DO_BUILD } from "./ritmo-do-build";
 
 /**
  * A loja: um signIn, o token em cache no módulo, re-signin quando vence.
@@ -39,6 +40,12 @@ export const unbox = connectUnboxStore(() => ({
   // outro formato. Num bloqueio do WAF (403 por excesso de chamadas da api key do PARCEIRO) isso
   // dobrava as chamadas de cada worker do build justamente enquanto a API estava bloqueada.
   authScheme: "raw",
+  // Só no `next build`: um teto de chamadas por segundo em cada worker, para o build inteiro não passar
+  // do orçamento dele no limite da api key do parceiro (ver lib/ritmo-do-build.ts). Uma chamada que
+  // esperar a vez mais que `maxQueueWaitMs` falha com UNBOX_QUEUE_TIMEOUT, e a página falha com ela.
+  ...(emBuild()
+    ? { maxRequestsPerSecond: chamadasPorSegundoDoBuild() / WORKERS_DO_BUILD, maxQueueWaitMs: 30_000 }
+    : {}),
 }));
 
 /** shopId/shopSlug resolvidos (o `.env` ganha; senão saem do claim do token). */

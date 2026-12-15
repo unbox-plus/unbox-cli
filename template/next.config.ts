@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
+import { WORKERS_DO_BUILD } from "./lib/ritmo-do-build";
 
 const nextConfig: NextConfig = {
+  // Workers da geração estática: o teto de chamadas à Unbox no build é dividido por eles
+  // (lib/ritmo-do-build.ts). Mudar aqui sem mudar lá passa do orçamento. Não afeta produção.
+  experimental: { cpus: WORKERS_DO_BUILD },
   // A loja declara as próprias páginas varrendo `app/(loja)/` (lib/rotas-editaveis.ts). Em produção
   // a função só recebe os arquivos que o Next rastreia, e um `page.tsx` que ninguém importa não é
   // rastreado: sem esta linha a varredura acha zero e /api/unbox/paginas responde a falha em vez da
