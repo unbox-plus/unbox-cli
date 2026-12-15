@@ -166,7 +166,7 @@ test("falha de rede na mutation: repete uma vez", async () => {
 });
 
 test("backendCode: lê da mensagem e da cause, inclusive o código de 43 caracteres e o do Joi", () => {
-  const sdk = { isMissingPermissionError: () => false, isUnboxTimeout: () => false };
+  const sdk = { isMissingPermissionError: () => false, isUnboxTimeout: () => false, isRateLimited: () => false };
   const doSdk = Object.assign(new Error(COD("ALREADY_PROVISIONED")), { errors: [{ message: COD("ALREADY_PROVISIONED") }] });
   const traduzido = toPartnerApiError(doSdk, { sdk, endpoint: "x" });
   assert.notEqual(traduzido.code, COD("ALREADY_PROVISIONED")); // o code do cliente corta em 40
