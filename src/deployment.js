@@ -51,7 +51,10 @@ export async function waitDeployment({ api, commitSha, out, sleep = esperaPadrao
         throw new CliError("O deploy não está configurado neste ambiente da Unbox. Fale com a Unbox.", NOT_CONFIGURED);
       }
       if (FATAIS.has(e?.code)) throw e;
-      if (++falhas >= limites.falhasDeLeitura) {
+      // O limite de chamadas da api key bloqueia por ~1 min, e nesse tempo o SDK nem vai à rede: seis
+      // leituras a cada 10 s esgotariam as tentativas antes de o bloqueio passar, com o deploy andando
+      // normalmente. Elas não contam; quem segura o laço é o teto.
+      if (e?.code !== "UNBOX_RATE_LIMITED" && ++falhas >= limites.falhasDeLeitura) {
         throw new CliError(
           `O commit ${commitSha} foi enviado e o deploy segue na Unbox, mas não consegui acompanhá-lo (${e.message}). ` +
             "Se continuar assim, fale com a Unbox informando o commit.",
