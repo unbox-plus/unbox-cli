@@ -38,33 +38,55 @@ o que custou numa migração real (ou "nenhuma conhecida"); a próxima migraçã
 
 Mudança que entra em `develop` antes de a versão existir vai numa seção `## próxima
 ### Template
++ lib/ritmo-do-build.ts
+~ lib/api.ts
 ~ lib/queries.ts
 ~ lib/unbox.ts
+~ next.config.ts
+~ package.json (`@unbox-plus/sdk` ^0.6.0)
 ### Loja já gerada
 - **Por que migrar:** o `next build` disparava o limite da API de parceiros: 600 chamadas em 60 s por api key, e a
   api key é do PARCEIRO, então o bloqueio de ~1 min derrubava também as outras lojas dele em produção. Sintoma no
   build: `Error [UnboxError]: 403 Forbidden` no prerender e `signIn: 403 Forbidden`, com credenciais certas.
   Medido com 100 produtos contra `tools/gateway-falso.mjs` (sem editor e sem kits, então é o piso de uma loja
-  real): de 233 chamadas, com pico de 201 num segundo, para 127, com pico de 93.
-- `lib/unbox.ts`: reaplicar a linha `authScheme: "raw"` em `connectUnboxStore`. Ela tira a consulta extra antes da
-  primeira mutação e a repetição de leitura recusada no outro formato do Authorization, que dobrava as chamadas
-  durante o bloqueio.
+  real): de 233 chamadas, com pico de 201 num segundo, para 119, com até 4 por segundo depois da partida (7 no
+  primeiro segundo). O build fica ~35 s mais longo, e isso não cresce com o catálogo: só os 100 primeiros produtos
+  nascem no build.
+- `package.json`: `@unbox-plus/sdk` em `^0.6.0` e `npm install`. A 0.6.0 reconhece o bloqueio (`UNBOX_RATE_LIMITED`),
+  não o repete, fecha uma pausa de 60 s no processo e traz o teto `maxRequestsPerSecond`.
+- `lib/ritmo-do-build.ts`: copiar.
+- `lib/unbox.ts`: reaplicar em `connectUnboxStore` a linha `authScheme: "raw"` (tira a consulta extra antes da
+  primeira mutação e a repetição de leitura recusada no outro formato do Authorization) e o bloco `...(emBuild() ?
+  { maxRequestsPerSecond, maxQueueWaitMs } : {})`, com o import de `lib/ritmo-do-build.ts`.
+- `next.config.ts`: reaplicar `experimental: { cpus: WORKERS_DO_BUILD }` e o import. Loja que já tinha um
+  `experimental`: juntar as chaves, não substituir. O teto de cada worker é o total dividido por esse número.
 - `lib/queries.ts`: reaplicar `umaEmVoo` e passá-lo DENTRO do `unstable_cache` de cada fetcher compartilhado
   (`getShopData`, `getTopTags`, `getPaymentMethods`, `getCatalog`, `getProductBySlug`, `getKit`), só em volta da
   chamada à API. Por fora do `unstable_cache` a página que espera fica sem as tags e pode sair sem ISR. Na loja que
   criou fetcher próprio de dado repetido entre páginas, passar por ele também.
+- `lib/api.ts`: reaplicar o ramo `isRateLimited(e)` em `failFrom` (503 com `Retry-After: 60` e `code:
+  "UNBOX_RATE_LIMITED"`).
 - **Código da loja que chama a API em toda página** (exemplo real: a cotação de frete grátis no chrome) pesa no
   build tanto quanto o template inteiro. Tire da geração estática: busque no cliente, ou atrás de
-  `unstable_cache` com `umaEmVoo` dentro e chave fixa.
+  `unstable_cache` com `umaEmVoo` dentro e chave fixa. Chamada feita fora do `@unbox-plus/sdk` não passa pelo teto.
 ### Ambiente
-nada
+- entra `UNBOX_BUILD_CHAMADAS_POR_SEGUNDO` (opcional, padrão 4): o teto do build somando os workers. Baixe para um
+  parceiro que faz vários builds ao mesmo tempo. Só vale no `next build`.
 ### Mudanças de comportamento
-nada para o lojista nem para o cliente. Em produção, faltas de cache simultâneas do mesmo dado na mesma função
-viram uma chamada só; tags, frescor e ISR de cada página continuam os mesmos (conferido no build: toda página
-mantém as tags e o `revalidate` de 300 s).
+- **Bloqueio da API em produção** (vem com o SDK 0.6.0; não há como manter o comportamento antigo sem ficar na 0.5):
+  depois de um bloqueio, a função que o recebeu passa 60 s sem chamar a API, e o comprador lê "Muitos acessos à loja
+  neste momento. Aguarde um minuto e tente de novo." no lugar da mensagem genérica de erro. O pedido não chega a
+  ser criado (o bloqueio é na frente da API), então o botão de pagar volta a funcionar.
+- Em produção, faltas de cache simultâneas do mesmo dado na mesma função viram uma chamada só; tags, frescor e ISR de
+  cada página continuam os mesmos (conferido no build: toda página mantém as tags e o `revalidate` de 300 s).
+- Build bloqueado mesmo assim (outro build do parceiro ao mesmo tempo): ele falha na primeira página que não
+  conseguiu o dado, com `403 Forbidden (api key bloqueada...)`, e não publica página vazia. Rode de novo depois de
+  ~1 minuto.
 ### Armadilhas
 - Nunca medir o build contra a chave de um parceiro real: a medição pode disparar o bloqueio nas lojas dele.
-  Use `tools/gateway-falso.mjs` do repositório da CLI, com `NOW_BUILDER=1` no build.
+  Use `tools/gateway-falso.mjs` do repositório da CLI, com `NOW_BUILDER=1` no build (e `--limite N` para imitar o
+  bloqueio).
+- Mudar `experimental.cpus` à mão no `next.config.ts` sem mudar `lib/ritmo-do-build.ts` passa do teto.
 
 ## 0.33.1
 ### Template
