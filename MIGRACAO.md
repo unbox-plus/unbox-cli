@@ -39,6 +39,9 @@ o que custou numa migração real (ou "nenhuma conhecida"); a próxima migraçã
 Mudança que entra em `develop` antes de a versão existir vai numa seção `## próxima
 ### Template
 + lib/ritmo-do-build.ts
+~ .env.example
+~ app/llms.txt/route.ts
+~ app/sitemap.ts
 ~ lib/api.ts
 ~ lib/queries.ts
 ~ lib/unbox.ts
@@ -50,16 +53,19 @@ Mudança que entra em `develop` antes de a versão existir vai numa seção `## 
   build: `Error [UnboxError]: 403 Forbidden` no prerender e `signIn: 403 Forbidden`, com credenciais certas.
   Medido com 100 produtos contra `tools/gateway-falso.mjs` (sem editor e sem kits, então é o piso de uma loja
   real): de 233 chamadas, com pico de 201 num segundo, para 119, com até 4 por segundo depois da partida (7 no
-  primeiro segundo). O build fica ~35 s mais longo, e isso não cresce com o catálogo: só os 100 primeiros produtos
-  nascem no build.
+  primeiro segundo). O build fica ~20 a 35 s mais longo. Isso quase não cresce com o catálogo: só os 100 primeiros
+  produtos nascem no build, e o sitemap e o llms.txt somam 1 chamada cada a cada 100 produtos.
 - `package.json`: `@unbox-plus/sdk` em `^0.6.0` e `npm install`. A 0.6.0 reconhece o bloqueio (`UNBOX_RATE_LIMITED`),
   não o repete, fecha uma pausa de 60 s no processo e traz o teto `maxRequestsPerSecond`.
 - `lib/ritmo-do-build.ts`: copiar.
 - `lib/unbox.ts`: reaplicar em `connectUnboxStore` a linha `authScheme: "raw"` (tira a consulta extra antes da
   primeira mutação e a repetição de leitura recusada no outro formato do Authorization) e o bloco `...(emBuild() ?
   { maxRequestsPerSecond, maxQueueWaitMs } : {})`, com o import de `lib/ritmo-do-build.ts`.
-- `next.config.ts`: reaplicar `experimental: { cpus: WORKERS_DO_BUILD }` e o import. Loja que já tinha um
-  `experimental`: juntar as chaves, não substituir. O teto de cada worker é o total dividido por esse número.
+- `next.config.ts`: reaplicar `experimental: { cpus: WORKERS_DO_BUILD, staticGenerationMaxConcurrency:
+  PAGINAS_POR_WORKER }` e o import. Loja que já tinha um `experimental`: juntar as chaves, não substituir. O teto de
+  cada worker é o total dividido pelos workers, e as páginas de cada um esperam na mesma fila.
+- `app/sitemap.ts` e `app/llms.txt/route.ts`: trocar o `try/catch` e o `.catch(() => [])` por `mockupOr`, como nas
+  páginas. Com a API indisponível, as duas rotas saíam sem produtos e ficavam assim em cache por 1 h.
 - `lib/queries.ts`: reaplicar `umaEmVoo` e passá-lo DENTRO do `unstable_cache` de cada fetcher compartilhado
   (`getShopData`, `getTopTags`, `getPaymentMethods`, `getCatalog`, `getProductBySlug`, `getKit`), só em volta da
   chamada à API. Por fora do `unstable_cache` a página que espera fica sem as tags e pode sair sem ISR. Na loja que
@@ -71,7 +77,8 @@ Mudança que entra em `develop` antes de a versão existir vai numa seção `## 
   `unstable_cache` com `umaEmVoo` dentro e chave fixa. Chamada feita fora do `@unbox-plus/sdk` não passa pelo teto.
 ### Ambiente
 - entra `UNBOX_BUILD_CHAMADAS_POR_SEGUNDO` (opcional, padrão 4): o teto do build somando os workers. Baixe para um
-  parceiro que faz vários builds ao mesmo tempo. Só vale no `next build`.
+  parceiro que faz vários builds ao mesmo tempo. Só vale no `next build`. Medido com 1: 100 produtos em ~2 min 15 s
+  a mais, sem falhar; abaixo disso, página com muitas chamadas pode passar da espera da fila.
 ### Mudanças de comportamento
 - **Bloqueio da API em produção** (vem com o SDK 0.6.0; não há como manter o comportamento antigo sem ficar na 0.5):
   depois de um bloqueio, a função que o recebeu passa 60 s sem chamar a API, e o comprador lê "Muitos acessos à loja
@@ -79,9 +86,12 @@ Mudança que entra em `develop` antes de a versão existir vai numa seção `## 
   ser criado (o bloqueio é na frente da API), então o botão de pagar volta a funcionar.
 - Em produção, faltas de cache simultâneas do mesmo dado na mesma função viram uma chamada só; tags, frescor e ISR de
   cada página continuam os mesmos (conferido no build: toda página mantém as tags e o `revalidate` de 300 s).
-- Build bloqueado mesmo assim (outro build do parceiro ao mesmo tempo): ele falha na primeira página que não
-  conseguiu o dado, com `403 Forbidden (api key bloqueada...)`, e não publica página vazia. Rode de novo depois de
-  ~1 minuto.
+- Build bloqueado mesmo assim (outro build do parceiro ao mesmo tempo): ele falha na primeira página, no sitemap ou
+  no llms.txt que não conseguiu o dado, com `403 Forbidden (api key bloqueada...)`, em vez de publicar algo vazio.
+  Rode de novo depois de ~1 minuto.
+- **Sitemap e llms.txt com a API indisponível:** antes saíam só com as páginas fixas e ficavam 1 h assim em cache;
+  agora o build falha e, em produção, o ISR mantém a versão anterior. Migrar é o recomendado; manter o antigo só se a
+  loja preferir um sitemap incompleto a um build que falha.
 ### Armadilhas
 - Nunca medir o build contra a chave de um parceiro real: a medição pode disparar o bloqueio nas lojas dele.
   Use `tools/gateway-falso.mjs` do repositório da CLI, com `NOW_BUILDER=1` no build (e `--limite N` para imitar o
