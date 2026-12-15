@@ -16,8 +16,20 @@ import os from "node:os";
 /** No máximo 4 workers, e nunca mais que os núcleos da máquina menos um (o padrão do Next). */
 export const WORKERS_DO_BUILD = Math.max(1, Math.min(4, os.cpus().length - 1));
 
+/** Páginas que cada worker gera ao mesmo tempo (`experimental.staticGenerationMaxConcurrency`; o padrão
+ *  do Next é 8). Com o teto, as chamadas de todas as páginas em andamento esperam na MESMA fila do
+ *  worker: oito páginas de várias chamadas cada, a 1 chamada por segundo, passariam da espera máxima da
+ *  fila (`maxQueueWaitMs`) e derrubariam a página. Com duas, a fila fica curta e o tempo do build não
+ *  muda, porque quem dita o ritmo é o teto. */
+export const PAGINAS_POR_WORKER = 2;
+
+/** Espera máxima de uma chamada na fila do teto. Abaixo dos 60 s do `staticPageGenerationTimeout`: passado
+ *  esse prazo o Next gera a página de novo sem cancelar a anterior, e as chamadas dobram. */
+export const ESPERA_MAXIMA_NA_FILA_MS = 50_000;
+
 /** Teto do build inteiro, em chamadas por segundo. `UNBOX_BUILD_CHAMADAS_POR_SEGUNDO` muda o valor,
- *  por exemplo para baixar o de um parceiro que faz vários builds ao mesmo tempo. */
+ *  por exemplo para baixar o de um parceiro que faz vários builds ao mesmo tempo. Abaixo de 1 por
+ *  segundo, uma página com muitas chamadas pode passar da espera máxima da fila e derrubar o build. */
 export function chamadasPorSegundoDoBuild(env: Record<string, string | undefined> = process.env): number {
   const n = Number(env.UNBOX_BUILD_CHAMADAS_POR_SEGUNDO);
   return Number.isFinite(n) && n > 0 ? n : 4;

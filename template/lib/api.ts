@@ -32,7 +32,8 @@ export function failFrom(e: unknown, status = 400, context?: Record<string, unkn
     quando: new Date().toISOString(),
   }));
   if (raw === "UNAUTHENTICATED") return fail("Sessão expirada. Entre novamente.", 401);
-  // Limite de chamadas da api key da Unbox: dura cerca de 1 minuto e o pedido não chegou à API. 503 com
+  // Limite de chamadas da api key da Unbox: dura cerca de 1 minuto, e a chamada barrada não chegou à API
+  // (as anteriores da mesma rota podem ter chegado: no carrinho, o item pode ter entrado). 503 com
   // `Retry-After`, e não o status de quem chamou: é passageiro e não é defeito desta requisição. O `code`
   // estável separa o caso no log e no cliente (o texto do erro seria só "403 Forbidden").
   if (isRateLimited(e)) {
