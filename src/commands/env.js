@@ -40,7 +40,8 @@ export const help = `
     - as gerenciadas pela Unbox, que as grava na hospedagem: NEXT_PUBLIC_SITE_URL, EDITOR_URL,
       NEXT_PUBLIC_EDITOR_ORIGIN, NEXT_PUBLIC_ADMIN_ORIGIN e UNBOX_EDITOR_SHOP (o valor do arquivo vale só
       para o next dev);
-    - os nomes reservados: TZ e os que começam com VERCEL_, NEXT_PUBLIC_VERCEL_, NOW_, AWS_ e LAMBDA_.
+    - os nomes reservados: TZ e os que começam com VERCEL_, NEXT_PUBLIC_VERCEL_, NOW_, AWS_ e LAMBDA_;
+    - outro nome que a Unbox não aceite (o comando avisa qual).
 
   Só builds novos usam as variáveis: depois de mudar, rode unbox deploy (e depois unbox publish).
 
@@ -80,7 +81,7 @@ export function traduzErro(e, { lote = [], feitas = [], total = 0, verbo = "grav
     erro = new CliError("A loja ainda não está provisionada (ou o provisionamento não terminou): rode unbox provision.", NOT_READY);
   } else if (codigo === KEY_RESERVED) {
     erro = new CliError(
-      "A Unbox recusou um nome reservado que esta versão da CLI não conhece; nada deste lote foi alterado. Atualize a CLI ou fale com a Unbox.",
+      "A Unbox não aceita um dos nomes; nada deste lote foi alterado.",
       KEY_RESERVED,
     );
   } else if (codigo && HOSTING.test(codigo)) {

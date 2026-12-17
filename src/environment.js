@@ -114,7 +114,7 @@ const TEXTO = {
   gerenciada: (k) => `${k} não foi enviada: é gerenciada pela Unbox, que grava na hospedagem ${MANAGED_KEYS[k] ?? "o valor dela"}. O valor do arquivo vale só para o next dev.`,
   reservada: (k) => `${k} não foi enviada: o nome é reservado pela Unbox ou pela hospedagem.`,
   reservada_nova: (k) =>
-    `${k} não foi enviada: a Unbox passou a reservar este nome e esta versão da CLI ainda não sabia. Atualize a CLI ou fale com a Unbox.`,
+    `${k} não foi enviada: a Unbox não aceita este nome. Use outro.`,
   nome_invalido: (k) => `${k} não foi enviada: o nome precisa de letras maiúsculas, dígitos e _, começando por letra (até ${KEY_MAX}).`,
   vazia: (k) => `${k} não foi enviada: está vazia (no arquivo ou depois de expandir $VAR).`,
   vazia_terminal: (k) => `${k} não foi enviada: está vazia no ambiente do terminal, que vence o arquivo. Rode unset ${k} e de novo o unbox env.`,

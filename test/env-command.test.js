@@ -210,7 +210,7 @@ test("reservada nova no backend: a bisseção acha a chave, pula com aviso e gra
   assert.ok(!data.sent.includes("NOVA_RESERVADA"));
   assert.deepEqual(data.skipped, [{ key: "NOVA_RESERVADA", reason: "reservada_nova" }]);
   assert.equal(gravadas.size, 13);
-  assert.match(r.stderr, /NOVA_RESERVADA não foi enviada: a Unbox passou a reservar este nome.*Atualize a CLI/);
+  assert.match(r.stderr, /NOVA_RESERVADA não foi enviada: a Unbox não aceita este nome/);
 });
 
 test("hospedagem falha no segundo lote: diz quantas variáveis já foram gravadas e que o lote pode ter ficado parcial", async () => {

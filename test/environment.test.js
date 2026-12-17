@@ -130,7 +130,7 @@ test("mensagemPulada: só o nome, nunca o valor", () => {
   assert.match(mensagemPulada({ key: "NEXT_PUBLIC_SITE_URL", reason: "gerenciada" }), /gerenciada pela Unbox, que grava na hospedagem o endereço de produção da loja.*vale só para o next dev/);
   assert.match(mensagemPulada({ key: "NEXT_PUBLIC_ADMIN_ORIGIN", reason: "gerenciada" }), /grava na hospedagem a ligação da loja com o painel Admin.*vale só para o next dev/);
   assert.doesNotMatch(mensagemPulada({ key: "EDITOR_URL", reason: "gerenciada" }), /Atualize a CLI/);
-  assert.match(mensagemPulada({ key: "X", reason: "reservada_nova" }), /Atualize a CLI/);
+  assert.match(mensagemPulada({ key: "X", reason: "reservada_nova" }), /^X não foi enviada: a Unbox não aceita este nome/);
 });
 
 test("gerenciadas: vazia conta como vazia; várias saem num aviso só", () => {
