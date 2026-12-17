@@ -231,6 +231,12 @@ que o dono da loja cria pelo editor). Mais treze pontos, e cada um já custou um
   layout pai, não faz merge) e declara `alternates.canonical` relativo, inclusive na paginação. Pelo
   mesmo motivo, ele declara `images` SEMPRE: `app/opengraph-image.tsx` só é injetado enquanto ninguém
   declara `openGraph`, então deixar `images` de fora não "cai" na imagem da loja, apaga o cartão.
+- **O CARTÃO DO LINK (o que o WhatsApp mostra) sai de `lib/cartao-do-link.ts`.** Ao reescrever a página de produto ou de
+  categoria, mantenha `images: fotoNoCartao(foto)` ou `...cartaoDaPagina({...})` no `generateMetadata`: a foto crua do
+  catálogo é pesada ou WebP, e o WhatsApp a descarta. Não crie `opengraph-image.tsx` dentro desses segmentos, que venceria
+  o `images`. A imagem da loja é `public/brand/compartilhamento.jpg` (1200×630, JPEG, até 600 KB); sem ela, sai o nome da
+  loja. Na prévia, o `middleware.ts` deixa passar só essas imagens, e `/acesso` repete o cartão do produto ou da categoria
+  pedida (`lib/cartao-da-porta.ts`); a página continua fechada.
 - A DESCRIÇÃO tirada do corpo sai de uma lista FECHADA de campos de prosa (`CAMPOS_DE_PROSA`, em
   `lib/paginas-seo.ts`), na ordem de leitura. Varrer `values` alfabeticamente fazia `cta` ganhar de
   `titulo`, e a description de uma página sem resumo saía "Comprar agora". Campo de prosa novo num

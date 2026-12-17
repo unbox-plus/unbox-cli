@@ -77,6 +77,51 @@ De 0.22.0 em diante, refatorar, salvo três ou mais sinais da loja (os números 
 
 ---
 
+## próxima
+### Template
++ app/acesso/porta.tsx (o formulário da porta, que era `app/acesso/page.tsx`)
++ app/compartilhamento.jpg/route.ts
++ lib/cartao-da-porta.ts
++ lib/cartao-do-link-imagem.ts
++ lib/cartao-do-link.ts
+~ CLAUDE.md, DEPLOY.md, README.md, agents/definitions/14-seo.md (docs)
+~ app/(loja)/categoria/[tagSlug]/page.tsx
+~ app/(loja)/produto/[productSlug]/page.tsx
+~ app/acesso/page.tsx
+~ app/opengraph-image.tsx
+~ middleware.ts
+~ package.json (`sharp`, na mesma faixa que o Next já pede)
+### Loja já gerada
+- **Por que migrar:** o link da loja mandado no WhatsApp chegava sem imagem. Na prévia, `/opengraph-image` caía na porta
+  e quem monta o cartão recebia a tela de acesso; o link de um produto mostrava o cartão da página inicial. No domínio
+  da marca, o produto mandava a foto crua do catálogo, que o WhatsApp descarta quando é pesada.
+- `lib/cartao-do-link.ts`, `lib/cartao-do-link-imagem.ts`, `lib/cartao-da-porta.ts` e
+  `app/compartilhamento.jpg/route.ts`: copiar. `package.json`: `sharp` e `npm install` (não baixa pacote novo, o Next já
+  o instala).
+- `middleware.ts`: reaplicar a linha do CARTÃO DO LINK logo depois da que libera `/acesso`, e o `export` de
+  `hostDePreview`.
+- `app/acesso`: loja que não mexeu na tela, copiar os dois arquivos. Loja que mexeu: renomear o `page.tsx` dela para
+  `porta.tsx` e copiar só o `page.tsx` novo.
+- Página de produto: trocar o `images` do `openGraph` por `fotoNoCartao(<a foto que a loja já usava>)`. Vale também na
+  loja que escreveu a própria página. Categoria: reaplicar o fim do `generateMetadata`.
+- `app/opengraph-image.tsx`: copiar mantendo `SITE_NAME`, `PRIMARY` e `PRIMARY_FG` da loja. Loja que trocou a imagem por
+  arquivo (`app/opengraph-image.png` ou `.jpg`) não precisa mexer aqui.
+- Loja com `opengraph-image` dentro de `produto/` ou `categoria/`: apagar, ou o arquivo vence o `images` da página.
+### Ambiente
+nada
+### Mudanças de comportamento
+- O cartão do produto passa de foto crua (em geral quadrada) para a foto inteira em fundo branco, 1200×630. Manter a
+  foto crua é não trocar o `images`; a prévia já melhora só com o `middleware.ts`.
+- Na prévia, quem ainda não preencheu a porta passa a ver, no cartão do link, título, descrição e foto do produto ou da
+  categoria. A página continua fechada. Para manter tudo fechado, não copie `app/acesso/page.tsx` e
+  `lib/cartao-da-porta.ts`: o cartão volta a ser o da loja.
+### Armadilhas
+- `/opengraph-image` é gerada no build: trocar `public/brand/compartilhamento.jpg` só aparece no deploy seguinte, e o
+  WhatsApp ainda guarda a imagem antiga de um link já enviado.
+- `/acesso` passa de estática para dinâmica (lê o `?de=`): a primeira abertura do link de um produto espera a página dele.
+
+---
+
 ## 0.34.0
 ### Template
 + lib/ritmo-do-build.ts
