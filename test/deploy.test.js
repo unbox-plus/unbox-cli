@@ -22,7 +22,7 @@ beforeEach(() => {
 function projeto({ identidade = true, comCommits = false } = {}) {
   const sb = sandbox({ identidade });
   const remoto = remotoDaUnbox(sb);
-  const dir = comCommits ? projetoComCommits(sb) : projetoSemGit(sb);
+  const dir = comCommits ? projetoComCommits(sb, { "README.md": "# minha loja\n", "app.txt": "app\n", ".gitignore": ".env*\n" }) : projetoSemGit(sb);
   const keyPath = path.join(sb.raiz, "loja1_ed25519");
   fs.writeFileSync(keyPath, "chave falsa\n");
   linkDeploy({ dir, sshUrl: SSH_URL, sshCommand: "ssh", shopId: "loja1", keyPath, st: repoState(dir) });

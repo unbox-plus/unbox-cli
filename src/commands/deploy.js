@@ -2,7 +2,7 @@
 // preview quando o build termina. Substitui o antigo `ubx save`.
 //
 // Ordem: tudo que pode parar o comando (branch, vínculo, credenciais, identidade, login, arquivos
-// protegidos, build local) vem antes do commit, e nada disso altera o repositório.
+// protegidos, configuração, build local, credencial nos arquivos) vem antes do commit, e nada disso altera o repositório.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { parseArgs } from "../args.js";
@@ -15,8 +15,9 @@ import { gitSshCommand } from "../deploy-key.js";
 import { assertKnownGitUrl, writeKnownHosts } from "../known-hosts.js";
 import { fetchDeploy, git, repoProblem, repoState } from "../git.js";
 import { askIdentity } from "../identity.js";
-import { aheadCount, commitAll, deployProblem, protectedChanges, protectedError, pushDeploy, savedKeyPath } from "../push.js";
+import { aheadCount, commitAll, deployProblem, dirtyTree, hasUnboxDeploy, protectedChanges, protectedError, pushDeploy, savedKeyPath } from "../push.js";
 import { waitDeployment } from "../deployment.js";
+import { checkConfig, checkCredentials, configError, configWarning, credentialError, credentialWarning } from "../deploy-check.js";
 
 export const help = `
   unbox deploy: envia as mudanças para a Unbox e mostra o preview
@@ -37,6 +38,18 @@ export const help = `
 
   Fora da branch deploy, o comando para sem mexer em nada. Mudanças em .github/, .gitea/ e
   .forgejo/ não vão para a Unbox: o comando para antes do push e diz como desfazer.
+
+  Configuração aceita (fora disto o deploy falha, e o comando avisa ou para antes do envio):
+    vercel.json    opcional; só $schema, version (2), cleanUrls, trailingSlash, headers (lista), git,
+                   regions (uma) e crons (até 2, só path e schedule, com minuto fixo).
+                   Não use vercel.ts, vercel.js e variantes, nem vercel.toml.
+    package.json   build: next build (--turbopack ou --webpack opcional); prebuild: só
+                   node scripts/<arquivo>.mjs, encadeado com &&. Sem scripts de instalação
+                   (postinstall, prepare...), postbuild, vercel-build ou now-build.
+    Redirects e rewrites vão no next.config; variáveis, no unbox env.
+
+  Arquivo com a api key, a senha ou outra credencial que a CLI confere (lista no DEPLOY.md da loja)
+  também para o comando.
   --json devolve { commitSha, state, url, previewUrl }.
 `;
 
@@ -69,6 +82,19 @@ async function previewEstavel(api, out) {
     out.warn(`  Aviso: não consegui ler o endereço fixo de preview agora (${e.code ?? e.message}).`);
     return null;
   }
+}
+
+/** Confere a configuração: lança se a Unbox recusaria, avisa (sem repetir o aviso) se só pode recusar. */
+function configChecker(dir, out) {
+  let avisado;
+  return ({ ref } = {}) => {
+    const achado = checkConfig(dir, { ref });
+    if (!achado) return;
+    if (achado.bloqueia) throw configError(achado, { commitado: Boolean(ref) });
+    const aviso = configWarning(achado);
+    if (aviso !== avisado) out.warn(aviso);
+    avisado = aviso;
+  };
 }
 
 function texto(d) {
@@ -126,9 +152,24 @@ export async function runDeploy(args, globals = {}, { out, interactive = process
   const protegidos = protectedChanges(dir);
   if (protegidos.length) throw protectedError(protegidos);
 
+  // A configuração que vai subir é a desta pasta, a não ser que a Unbox esteja à frente: aí só se sabe
+  // depois de integrar, e quem confere é o onIntegrated do push.
+  const confereConfig = configChecker(dir, out);
+  const temOQueEnviar = () => dirtyTree(dir) || aheadCount(dir) > 0;
+  const emDia = hasUnboxDeploy(dir);
+  if (emDia && temOQueEnviar()) confereConfig();
+
   if (flags.build) {
     out.progress("  Rodando npm run build");
     (deps.build ?? buildLocal)(dir, out);
+    // O build roda código da loja, que pode ter mudado os arquivos.
+    if (emDia && temOQueEnviar()) confereConfig();
+  }
+
+  if (temOQueEnviar()) {
+    const { bloqueia, avisa } = checkCredentials(dir, env);
+    if (bloqueia.length) throw credentialError(bloqueia);
+    for (const achado of avisa) out.warn(credentialWarning(achado));
   }
 
   // 4. Commit e push.
@@ -142,7 +183,7 @@ export async function runDeploy(args, globals = {}, { out, interactive = process
     return;
   }
   out.progress("  Enviando a branch deploy para a Unbox");
-  const { integrado } = pushDeploy(dir, sshCommand);
+  const { integrado } = pushDeploy(dir, sshCommand, { onIntegrated: () => confereConfig({ ref: "refs/heads/deploy" }) });
   if (integrado) out.progress(`  A deploy da Unbox estava à frente: ${integrado === "rebase" ? "seus commits foram reaplicados sobre ela" : "ela foi mesclada à sua"} e o envio repetido.`);
 
   // 5. O deploy do topo que acabou de ser enviado (só o último commit de cada push gera deploy).

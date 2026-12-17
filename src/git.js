@@ -16,10 +16,10 @@ const OPERACOES = ["MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HE
 const MENSAGEM_VINCULO = "unbox: vincula projeto";
 
 /** Roda o git em `cwd`. Nunca pergunta nada no terminal (GIT_TERMINAL_PROMPT=0). */
-export function git(args, { cwd, sshCommand } = {}) {
+export function git(args, { cwd, sshCommand, input } = {}) {
   const env = { GIT_TERMINAL_PROMPT: "0" };
   if (sshCommand) env.GIT_SSH_COMMAND = sshCommand;
-  return run("git", args, { cwd, env });
+  return run("git", args, { cwd, env, input });
 }
 
 /** Como `git`, mas falha vira CliError com o que o git disse. */

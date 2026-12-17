@@ -100,7 +100,7 @@ export function resolveCommit(dir, prefixo) {
 }
 
 /** Mudanças não commitadas, inclusive arquivos novos (o `unbox deploy` leva todos). */
-export const dirtyTree = (dir) => (saida(["status", "--porcelain"], dir) ?? "") !== "";
+export const dirtyTree = (dir) => (saida(["status", "--porcelain", "--untracked-files=normal"], dir) ?? "") !== "";
 
 /**
  * Arquivos de .forgejo/, .github/ e .gitea/ que o push levaria: o que a deploy local mudou desde a
@@ -147,6 +147,9 @@ export function commitAll(dir, mensagem) {
 /** Commits da deploy local que a da Unbox ainda não tem. */
 export const aheadCount = (dir) => Number(saida(["rev-list", "--count", "unbox/deploy..deploy"], dir) ?? 0);
 
+/** A deploy local já contém tudo o que a da Unbox tem? Se não, o envio integra antes (ver pushDeploy). */
+export const hasUnboxDeploy = (dir) => git(["merge-base", "--is-ancestor", "unbox/deploy", "HEAD"], { cwd: dir }).status === 0;
+
 const atrasado = (stderr) => /\[rejected\][^\n]*\((fetch first|non-fast-forward)\)|Updates were rejected because the (remote contains work|tip of your current branch is behind)/.test(stderr);
 
 function erroDoPush(stderr) {
@@ -190,9 +193,10 @@ function integra(dir) {
 
 /**
  * Envia a deploy local. Recusado por o remoto estar à frente: busca, integra (uma vez) e tenta de
- * novo. Devolve `{ integrado }`: "rebase", "merge" ou null.
+ * novo. Devolve `{ integrado }`: "rebase", "merge" ou null. `onIntegrated` roda entre a integração e o
+ * novo envio, e pode lançar para não enviar: só ali se sabe o que vai subir.
  */
-export function pushDeploy(dir, sshCommand) {
+export function pushDeploy(dir, sshCommand, { onIntegrated } = {}) {
   const push = () => git(["push", "-q", "--no-verify", "unbox", REFSPEC], { cwd: dir, sshCommand });
   let r = push();
   if (r.status === 0) return { integrado: null };
@@ -200,6 +204,7 @@ export function pushDeploy(dir, sshCommand) {
 
   fetchDeploy(dir, sshCommand);
   const integrado = integra(dir);
+  onIntegrated?.();
   r = push();
   if (r.status !== 0) throw erroDoPush(r.stderr);
   return { integrado };
