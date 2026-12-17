@@ -1,0 +1,56 @@
+# O passo do workflow de deploy que confere a configuração da loja, como o backend o gera.
+# Trocar junto com src/storefront-config.js (ver LEIA-ME-FONTE.md).
+on:
+  push:
+    branches: [deploy]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar configuração
+        run: |
+          node -e '
+            const fs = require("fs");
+            const errors = [];
+            const check = (isValid, message) => { if (!isValid) errors.push(message); };
+            const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+            const read = (file) => {
+              if (!fs.existsSync(file)) return undefined;
+              try {
+                const content = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+                if (isObject(content)) return content;
+              } catch {}
+              errors.push(file + " precisa ser um objeto JSON válido");
+            };
+            const files = ["vercel.ts","vercel.mts","vercel.js","vercel.mjs","vercel.cjs","vercel.toml"].filter((file) => fs.existsSync(file));
+            check(!files.length, files.join(", ") + " não é aceito: use vercel.json");
+            const config = read("vercel.json");
+            if (config) {
+              const allowed = ["$schema","version","cleanUrls","trailingSlash","headers","git","regions","crons"];
+              const keys = Object.keys(config).filter((key) => !allowed.includes(key));
+              check(!keys.length, "vercel.json com chaves não aceitas: " + JSON.stringify(keys) + ". Aceitas: " + allowed.join(", ") + ". Redirects e rewrites vão no next.config; variáveis, no comando unbox env");
+              const { version, headers, regions, crons } = config;
+              check(version === undefined || version === 2, "version do vercel.json precisa ser 2");
+              check(headers === undefined || Array.isArray(headers), "headers do vercel.json precisa ser uma lista");
+              const isRegion = (region) => typeof region === "string" && /^[a-z]{3}\d$/.test(region);
+              check(regions === undefined || (Array.isArray(regions) && regions.length === 1 && regions.every(isRegion)), "regions do vercel.json aceita uma só região, como gru1");
+              const isCron = (cron) => isObject(cron)
+                && Object.keys(cron).every((key) => ["path", "schedule"].includes(key))
+                && typeof cron.path === "string" && cron.path.startsWith("/")
+                && typeof cron.schedule === "string" && /^[0-5]?\d( [\d*,/-]+){4}$/.test(cron.schedule);
+              check(crons === undefined || (Array.isArray(crons) && crons.length <= 2 && crons.every(isCron)), "crons do vercel.json aceita até 2, só com path e schedule, e minuto fixo (no máximo uma execução por hora)");
+            }
+            const manifest = read("package.json");
+            if (manifest) {
+              const scripts = manifest.scripts ?? {};
+              check(isObject(scripts), "scripts do package.json precisa ser um objeto");
+              const refused = ["preinstall","install","postinstall","prepublish","preprepare","prepare","postprepare","predependencies","dependencies","postdependencies","pnpm:devPreinstall","postbuild","vercel-build","now-build"].filter((name) => Object.hasOwn(scripts, name));
+              check(!refused.length, "package.json com scripts não aceitos: " + refused.join(", "));
+              check(scripts.build === undefined || (typeof scripts.build === "string" && /^next build( --(turbopack|webpack))?$/.test(scripts.build)), "script build do package.json precisa ser next build");
+              check(scripts.prebuild === undefined || (typeof scripts.prebuild === "string" && /^node scripts\/[\w-]+\.mjs( && node scripts\/[\w-]+\.mjs)*$/.test(scripts.prebuild)), "script prebuild do package.json só aceita node scripts/<arquivo>.mjs, encadeado com &&");
+            }
+            errors.forEach((message) => console.log("::error::" + message));
+            if (errors.length) process.exit(1);
+            // Regravado do que foi conferido: sem o BOM, que a CLI não aceita, e sem chave repetida
+            if (config) fs.writeFileSync("vercel.json", JSON.stringify(config));
+          '
