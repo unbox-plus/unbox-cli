@@ -1,13 +1,14 @@
 import { ImageResponse } from "next/og";
+import { emJpeg, imagemDaMarca, respostaJpeg } from "@/lib/cartao-do-link-imagem";
 
-// Imagem de compartilhamento (Open Graph / Twitter) gerada na hora: nome da loja sobre a cor
-// primária. Existe para NENHUM compartilhamento sair sem imagem — antes saía. Quando a marca
-// tiver uma imagem própria (1200×630), troque por um arquivo public/brand/og.png e aponte
-// `openGraph.images` no layout; até lá, esta serve e nunca é placeholder de outra loja.
-export const runtime = "edge";
+// Imagem de compartilhamento (Open Graph / Twitter). Quando a marca tiver a dela, salve como
+// public/brand/compartilhamento.jpg (1200×630, JPEG, até 600 KB): ela entra no próximo build, sem mexer em
+// código. Enquanto o arquivo não existe, sai o desenho abaixo, o nome da loja sobre a cor primária, para
+// NENHUM compartilhamento sair sem imagem nem com a de outra loja.
+export const runtime = "nodejs";
 export const alt = "Minha Loja";
 export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
+export const contentType = "image/jpeg";
 
 const SITE_NAME = "Minha Loja";
 // Hex literal é obrigatório aqui: o satori (ImageResponse) não lê variável de CSS. O CLI
@@ -16,8 +17,10 @@ const SITE_NAME = "Minha Loja";
 const PRIMARY = "#18181B";
 const PRIMARY_FG = "#FFFFFF";
 
-export default function OgImage() {
-  return new ImageResponse(
+export default async function OgImage() {
+  const pronta = await imagemDaMarca();
+  if (pronta) return respostaJpeg(pronta);
+  const desenho = new ImageResponse(
     (
       <div
         style={{
@@ -32,4 +35,5 @@ export default function OgImage() {
     ),
     size,
   );
+  return respostaJpeg(await emJpeg(await desenho.arrayBuffer()));
 }

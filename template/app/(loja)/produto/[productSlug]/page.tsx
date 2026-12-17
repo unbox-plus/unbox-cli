@@ -39,6 +39,7 @@ import { faqNaTela } from "@/components/product/pdp/faq-modelo";
 import { mockupOr } from "@/lib/mockup";
 import { hasUnboxCredentials } from "@/lib/config";
 import { ldJson } from "@/lib/json-ld";
+import { fotoNoCartao } from "@/lib/cartao-do-link";
 // EDITOR: o documento publicado, para o FAQPage dizer o que o accordion mostra (ver `faqNaTela`)
 import { getPublishedContent } from "@/lib/editable/server";
 
@@ -102,7 +103,8 @@ export async function generateMetadata({
       siteName: SITE_NAME,
       title: p.pageTitle || p.title,
       description: p.metaDescription || wrapper.shortDescription || undefined,
-      images: p.imageUrls?.length ? [p.imageUrls[0]] : undefined,
+      // a foto no formato do cartão, nunca a crua do catálogo; sem foto, a imagem da loja
+      images: fotoNoCartao(p.imageUrls?.[0]),
     },
   };
 }

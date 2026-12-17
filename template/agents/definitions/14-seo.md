@@ -22,10 +22,10 @@ Ao iniciar este agente, exiba o menu abaixo e pergunte quais módulos ativar:
       AggregateRating e Review no Product schema
       ⚙️  Sem dependências
 
-  [2] OG Images Dinâmicas
-      Imagem Open Graph gerada por produto e categoria
-      via Next.js ImageResponse (rota opengraph-image.tsx)
-      ⚙️  Sem dependências (usa dados já disponíveis no RSC)
+  [2] Cartão do link (Open Graph)
+      Confere o cartão de produto e categoria, que já vem pronto
+      em lib/cartao-do-link.ts, e põe a imagem da marca
+      ⚙️  Sem dependências
 
   [3] Breadcrumbs
       Componente visual + BreadcrumbList JSON-LD integrado
@@ -128,49 +128,21 @@ review: reviews?.slice(0, 5).map(r => ({
 
 ---
 
-### [2] OG Images Dinâmicas
+### [2] Cartão do link (Open Graph)
 
-**Arquivos:**
-- `app/(loja)/produto/[productSlug]/opengraph-image.tsx` — OG image por produto
-- `app/(loja)/categoria/[tagSlug]/opengraph-image.tsx` — OG image por categoria
+Já vem pronto: `lib/cartao-do-link.ts` põe a foto do produto ou da categoria em 1200×630, JPEG leve, com título e
+descrição próprios. O trabalho aqui é conferir e completar:
 
-```tsx
-// app/(loja)/produto/[productSlug]/opengraph-image.tsx
-import { ImageResponse } from "next/og"
+- página de produto ou categoria reescrita mantém `images: fotoNoCartao(foto)` ou `...cartaoDaPagina({ titulo, descricao,
+  caminho, foto })` no `generateMetadata`;
+- página nova com foto própria usa `cartaoDaPagina`;
+- a imagem da marca (1200×630, JPEG, até 600 KB) vai em `public/brand/compartilhamento.jpg`.
 
-export const runtime = "edge"
-export const size = { width: 1200, height: 630 }
-export const contentType = "image/png"
+**Não crie `opengraph-image.tsx` em `produto/[productSlug]` nem em `categoria/[tagSlug]`:** o arquivo vence o `images` do
+`generateMetadata`, e o `ImageResponse` só gera PNG, que com foto passa do peso que o WhatsApp aceita.
 
-export default async function Image({ params }: { params: { productSlug: string } }) {
-  const product = await withStoreClient((c) => c.getProductBySlug(params.productSlug)) // lib/unbox.ts
-
-  return new ImageResponse(
-    <div style={{ display: "flex", width: "100%", height: "100%", background: "#18181B" }}>
-      {/* Imagem do produto à direita */}
-      {product.imageUrls?.[0] && (
-        <img src={product.imageUrls[0]} style={{ width: 400, height: 630, objectFit: "cover" }} />
-      )}
-      {/* Texto à esquerda */}
-      <div style={{ flex: 1, padding: "60px 48px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-        <div style={{ color: "#D97706", fontSize: 18, marginBottom: 16 }}>
-          {process.env.NEXT_PUBLIC_SITE_NAME}
-        </div>
-        <div style={{ color: "white", fontSize: 48, fontWeight: 800, lineHeight: 1.1 }}>
-          {product.title}
-        </div>
-        {product.pricing?.[0]?.price && (
-          <div style={{ color: "#D97706", fontSize: 36, marginTop: 24 }}>
-            R$ {product.pricing[0].price.toFixed(2).replace(".", ",")}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-```
-
-**Runtime:** não force `runtime = "edge"`: `withStoreClient` usa Node (cookies/`server-only`) e `ImageResponse` roda no Node normalmente. `app/opengraph-image.tsx` da foundation é o exemplo.
+Conferir como o WhatsApp lê, com a porta da prévia ligada (`PREVIEW_FORCE=1`):
+`curl -sL -A "WhatsApp/2" http://localhost:3000/produto/<slug> | grep -o 'og:[a-z]*" content="[^"]*"'`, e abrir a `og:image`.
 
 ---
 
@@ -385,6 +357,6 @@ Checklist pós-deploy:
 
 - **Nunca duplicar** o que o agente 11 já fez — ler `app/(loja)/produto/[productSlug]/page.tsx` (metadata/JSON-LD inline — não existe lib/metadata.ts na foundation) antes de editar.
 - `<script type="application/ld+json">` sempre com `ldJson()` de `@/lib/json-ld`, como toda página da foundation. `JSON.stringify()` sozinho **não** protege: ele não escapa `<`, então um título, descrição ou resposta de FAQ com `</script>` fecha a tag e o resto do texto vira HTML na página. Template string com interpolação direta, menos ainda.
-- OG images no Edge Runtime — não usar `import "server-only"` nem APIs Node.js nativas.
+- Cartão do link (Open Graph) roda no Node (`sharp`), nunca no Edge Runtime.
 - `priority={true}` apenas na primeira imagem visível — não em todas; múltiplos preloads prejudicam LCP.
 - Templates de título: nunca ultrapassar ~60 caracteres no título e ~155 na description para evitar truncamento no Google.

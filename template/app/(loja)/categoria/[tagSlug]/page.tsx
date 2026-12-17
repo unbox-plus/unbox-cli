@@ -4,6 +4,7 @@ import { getCatalog, getTopTags } from "@/lib/queries";
 import { buildTagMap, buildCategories, mapCatalogItems } from "@/lib/catalog-map";
 import { CatalogClient } from "@/components/catalog/catalog-client";
 import { mockupOr } from "@/lib/mockup";
+import { cartaoDaPagina } from "@/lib/cartao-do-link";
 import { DataLayerReady } from "@/components/analytics/data-layer-ready";
 import { getPublishedContent } from "@/lib/editable/server";
 import { dadosSeHouverSecoes } from "@/lib/paginas-dados";
@@ -20,7 +21,14 @@ export async function generateMetadata({ params }: { params: Promise<{ tagSlug: 
   const tags = await mockupOr(getTopTags(), [], "categoria/getTopTags");
   const tag = await findTag(tagSlug, tags as any[]);
   if (!tag) return { title: "Categoria" };
-  return { title: tag.displayTitle || tag.name, description: tag.description ?? undefined, alternates: { canonical: `/categoria/${encodeURIComponent(tag.slug)}` } };
+  const titulo = tag.displayTitle || tag.name;
+  const canonical = `/categoria/${encodeURIComponent(tag.slug)}`;
+  const descricao = tag.description ?? undefined;
+  // CARTÃO DO LINK: a foto do primeiro produto da categoria; sem nenhuma, a imagem da loja. O catálogo é o mesmo pedido da
+  // página logo abaixo (mesma chave de cache), então não há chamada a mais.
+  const catalogo = await mockupOr(getCatalog({ first: 100 }), { nodes: [] as any[] }, "categoria/cartao");
+  const destaque = mapCatalogItems(catalogo.nodes ?? [], buildTagMap(tags as any[])).find((i) => i.imageUrl && i.categories.includes(titulo));
+  return { title: titulo, description: descricao, alternates: { canonical }, ...cartaoDaPagina({ titulo, descricao, caminho: canonical, foto: destaque?.imageUrl }) };
 }
 
 export default async function CategoryPage({ params }: { params: Promise<{ tagSlug: string }> }) {

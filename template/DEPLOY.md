@@ -309,6 +309,8 @@ Negócios).
   Compartilhe ESSE link internamente; o cookie vale 30 dias por navegador. A chave é a que o CLI
   sorteou no `.env.local`, e o `unbox env` a leva para a hospedagem. Sem a variável lá, o atalho é
   recusado e a porta continua abrindo pelo formulário, como deve.
+- **O link da prévia no WhatsApp mostra imagem, título e descrição** (os da loja, ou os do produto ou da categoria do
+  link). É só isso que sai sem passar pela porta: a página continua fechada.
 - **Local**: localhost fica fora da porta por padrão (dev e QA não tropeçam nela). Pra testar a
   porta localmente: `PREVIEW_FORCE=1` no `.env.local`.
 - ⚠️ Variável nova só vale **num build novo**: `unbox env`, `unbox deploy` e, para produção,

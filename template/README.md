@@ -69,6 +69,7 @@ npm run dev         # primeira compilação demora 2-4 min
 app/
 ├── api/           # Route Handlers (BFF — nunca expõe API key)
 ├── acesso/        # Porta de preview (fora do grupo da loja: sem header/rodapé)
+├── compartilhamento.jpg/  # A foto do produto no formato do cartão do link (WhatsApp)
 └── (loja)/        # Route group: todas as páginas da LOJA (header/rodapé no layout do grupo)
     ├── conta/     # Área do cliente (login OTP, pedidos, assinaturas)
     ├── checkout/  # Fluxo de checkout + confirmação Pix

@@ -64,7 +64,7 @@ export async function tokenDaSenha(valor: string) {
 }
 
 /** Host de PREVIEW = porta ligada. Domínio próprio da marca/localhost = loja aberta. */
-function hostDePreview(hostHeader: string): boolean {
+export function hostDePreview(hostHeader: string): boolean {
   const h = hostHeader.split(":")[0].toLowerCase();
   const sufixos = [".vercel.app", ".myunbox.com.br"];
   for (const extra of (process.env.PREVIEW_HOSTS ?? "").split(",")) {
@@ -171,6 +171,10 @@ export async function middleware(req: NextRequest, event: NextFetchEvent) {
   // A própria porta e o endpoint do lead passam (senão vira loop de redirect),
   // mas COM noindex: tela de acesso não aparece em buscador.
   if (pathname === "/acesso" || pathname === "/api/acesso") return semCache(NextResponse.next());
+
+  // CARTÃO DO LINK: a imagem que o WhatsApp mostra passa sem a porta. Atrás dela, quem monta o cartão recebia a tela de
+  // acesso no lugar da imagem, e o link chegava sem foto. Só a imagem: a página continua fechada.
+  if (/^\/(opengraph|twitter)-image(\.\w+)?$/.test(pathname) || pathname === "/compartilhamento.jpg") return NextResponse.next();
 
   // Rotas chamadas por SERVIDOR ficam de fora — máquina não preenche formulário.
   // (Cada uma já tem sua própria proteção: HMAC no webhook, secret ou JWT do editor no revalidate.)
