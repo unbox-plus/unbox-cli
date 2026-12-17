@@ -11,10 +11,11 @@ const INSTALAR = {
   },
 };
 
-/** Roda `cmd args` e devolve `{ status, stdout, stderr }`. Programa ausente vira CliError com instrução. */
-export function run(cmd, args, { cwd, env } = {}) {
+/** Roda `cmd args` (com `input` no stdin, se houver) e devolve `{ status, stdout, stderr }`. Programa ausente vira CliError com instrução. */
+export function run(cmd, args, { cwd, env, input } = {}) {
   const r = spawnSync(cmd, args, {
     cwd,
+    input,
     env: env ? { ...process.env, ...env } : process.env,
     encoding: "utf8",
     windowsHide: true,

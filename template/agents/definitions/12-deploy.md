@@ -86,9 +86,15 @@ quando a loja tem, o preview estável (`https://preview.<slug>.myunbox.com.br`).
 
 - Só roda na branch `deploy`. Não mexa em `.forgejo/`: é o workflow de deploy da Unbox, e o
   comando recusa mudanças ali.
-- `DEPLOY_FAILURE` com o build local passando: quase sempre variável faltando (`unbox env --list`).
-- Se o projeto tiver `vercel.json`, ele precisa ser um objeto JSON válido com `headers`/`routes`
-  em lista; a Unbox acrescenta um header nele antes de cada deploy.
+- `CONFIG_RECUSADA`: o `vercel.json` ou o `package.json` tem algo que a Unbox não aceita. Corrija pelo
+  que a mensagem diz e pela seção "Configuração aceita" do `DEPLOY.md`: redirects e rewrites vão no
+  `next.config.ts`, variáveis no `unbox env`, e passo antes do build num `scripts/*.mjs` chamado no
+  `prebuild`. Não crie `postinstall`, `postbuild` nem outro formato de `build`.
+- `CREDENCIAL_NO_CODIGO`: uma credencial está num arquivo do projeto. Troque pelo `process.env`
+  correspondente e não imprima o valor. Se o arquivo já tinha sido enviado, avise o lojista: a
+  credencial precisa ser trocada.
+- `DEPLOY_FAILURE` com o build local passando: variável faltando (`unbox env --list`) ou configuração
+  fora do aceito, que o build local não confere.
 
 ### 5. Conferir o preview
 

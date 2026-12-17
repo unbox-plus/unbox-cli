@@ -25,6 +25,7 @@ const SEM_NENHUM = [
   "src/commands/download.js",
   "src/commands/analyze-version.js", "src/commands/upgrade-template.js", "src/template-diff.js",
   "src/template-fetch.js", "src/migracao.js", "src/template-version.js",
+  "src/storefront-config.js", "src/deploy-check.js",
 ];
 
 test("arquivos novos da CLI sem travessão", () => {

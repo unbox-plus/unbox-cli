@@ -69,7 +69,8 @@ export async function waitDeployment({ api, commitSha, out, sleep = esperaPadrao
       throw new CliError(
         `O build do commit ${curto(commitSha)} falhou na Unbox. Corrija e rode unbox deploy de novo ` +
           "(unbox deploy --build roda o build aqui antes do push e mostra o erro). " +
-          "Build que passa aqui e falha na Unbox costuma ser variável de ambiente faltando na hospedagem.",
+          "Se passa aqui e falha na Unbox, confira as variáveis da hospedagem (unbox env --list) e a configuração " +
+          "do vercel.json e do package.json, que o build local não confere (unbox deploy --help).",
         "DEPLOY_FAILURE",
       );
     }

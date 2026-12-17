@@ -77,6 +77,35 @@ De 0.22.0 em diante, refatorar, salvo três ou mais sinais da loja (os números 
 
 ---
 
+## próxima
+### Template
+~ CLAUDE.md
+~ DEPLOY.md
+~ agents/definitions/12-deploy.md
+~ .claude/skills/migrar-loja-analisar/SKILL.md
+~ .claude/skills/migrar-loja-executar/SKILL.md
+### Loja já gerada
+- Conferir `vercel.json` e os scripts do `package.json` contra "Configuração aceita" do `DEPLOY.md`. O que o template
+  gera em qualquer versão já está dentro da regra; o que sai dela é o que a loja acrescentou (`buildCommand`,
+  `framework`, `redirects` ou `rewrites` no `vercel.json`, `postinstall`). Redirects e rewrites vão para o
+  `next.config.ts`, variáveis para o `unbox env`.
+- Loja com `crons`: conferir as duas condições da seção "Crons" do `DEPLOY.md` (rota liberada na porta de preview e
+  `CRON_SECRET`). Sem a primeira, o cron não roda e não dá erro.
+- Copiar os docs da lista acima (`unbox upgrade-template` copia os que a loja não mudou).
+### Ambiente
+nada (loja com `crons` no `vercel.json` passa a precisar de `CRON_SECRET`, que não está no `.env.example`)
+### Mudanças de comportamento
+- **`unbox deploy` para antes de enviar configuração que a Unbox recusa (`CONFIG_RECUSADA`).** Com a CLI nova, o motivo
+  aparece na hora. Com a anterior, o envio acontece e termina em `DEPLOY_FAILURE`, sem motivo. Vale só para a loja cujo
+  workflow já tem a regra; nas outras, sai um aviso e o deploy segue.
+- **`unbox deploy` para se a api key, a senha ou outra credencial conferida (a lista está no `DEPLOY.md`) estiver num
+  arquivo do projeto (`CREDENCIAL_NO_CODIGO`).** Migrar: ler o valor de `process.env` e, se o arquivo já tinha sido enviado, trocar a
+  credencial. Manter: ficar na CLI anterior, que envia o arquivo.
+### Armadilhas
+- `lib/segredo-da-loja.ts` traz o `SESSION_SECRET` de propósito (o `create` grava lá): a checagem de credencial não olha
+  essa variável.
+- O build local passa com configuração recusada: `npm run build` e `unbox deploy --build` não usam o `vercel.json`.
+
 ## 0.34.0
 ### Template
 + lib/ritmo-do-build.ts
