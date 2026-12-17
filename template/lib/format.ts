@@ -65,7 +65,12 @@ export function maskCep(s: string): string {
 
 /** Máscara de telefone BR — (11) 99999-9999 (celular) ou (11) 9999-9999 (fixo). */
 export function maskPhone(s: string): string {
-  const d = onlyDigits(s).slice(0, 11);
+  // Tira o zero da frente e o 55 do Brasil (o preenchimento automático do celular costuma mandar +55) antes de limitar a 11
+  // dígitos; senão os últimos números se perdem. 55 também é DDD: com 12 dígitos, só sai se não parecer celular de lá.
+  let d = onlyDigits(s).replace(/^0+/, "");
+  const comPais = d.length > 12 || (d.length === 12 && (d[2] !== "9" || s.trim().startsWith("+")));
+  if (d.startsWith("55") && comPais) d = d.slice(2).replace(/^0+/, "");
+  d = d.slice(0, 11);
   if (d.length <= 2) return d.length ? `(${d}` : "";
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
   if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;

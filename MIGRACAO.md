@@ -77,6 +77,25 @@ De 0.22.0 em diante, refatorar, salvo três ou mais sinais da loja (os números 
 
 ---
 
+## próxima
+### Template
+~ lib/format.ts (`maskPhone`)
+### Loja já gerada
+- **Por que migrar:** a máscara de telefone guardava só os 11 primeiros dígitos. Com o +55 na frente (é o que o
+  preenchimento automático costuma mandar), o 55 ficava no lugar do DDD e os dois últimos números se perdiam. Com o
+  zero antes do DDD, perdia-se o último. Atinge a porta da prévia (`/acesso`) e o checkout.
+- `lib/format.ts`: reaplicar o começo de `maskPhone`, até a linha `d = d.slice(0, 11);`. Nenhum outro arquivo muda.
+### Ambiente
+nada
+### Mudanças de comportamento
+nada: quem digita só DDD e número vê o mesmo de antes
+### Armadilhas
+- Telefone já gravado cortado não se recupera: os números que faltam nunca chegaram ao servidor.
+- 55 também é DDD. Com 12 dígitos e o terceiro sendo 9, a máscara só tira o 55 se o texto começar com "+". Por isso quem
+  digita o 55 tecla por tecla com DDD de 91 a 99 continua com o número cortado; colado ou preenchido, sai certo.
+
+---
+
 ## 0.34.0
 ### Template
 + lib/ritmo-do-build.ts
