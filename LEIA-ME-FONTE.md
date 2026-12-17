@@ -33,6 +33,8 @@ npm pack                    # gera o tarball (o prepack roda o gate de neutralid
 | `src/git.js` | o estado do repositório (só leitura) e o vínculo com a `deploy` da Unbox, sem tocar nas branches do usuário |
 | `src/deploy-key.js` | a chave de deploy por loja e o `GIT_SSH_COMMAND` (nunca `core.sshCommand`) |
 | `src/known-hosts.js` | as host keys do servidor git, embutidas e conferidas com a infra |
+| `src/storefront-config.js` | puro: o que o deploy da Unbox aceita no `vercel.json` e no `package.json` (cópia da regra do backend) |
+| `src/deploy-check.js` | o que o `unbox deploy` confere nos arquivos antes de enviar: essa regra e credencial no código |
 | `src/proc.js`, `src/config-dir.js` | programas externos sem shell, e a pasta `~/.config/unbox` |
 | `src/` (o resto) | presets de estilo (`presets.js`), aplicação de tokens e receitas (`theme.js`), cor (`colors.js`) |
 | `test/` | `node:test`; fora do tarball, público no GitHub (o gate varre) |
@@ -58,6 +60,25 @@ de versão do `package.json` dela. Da v0.26.0 em diante a própria CLI também d
 4. Erro de uso é `UsageError` (sai com 2), falha da operação é `CliError` (sai com 1). Nada de
    `process.exit` no comando: o despachante usa `process.exitCode`, que não corta o JSON num pipe.
 5. Texto impresso sem travessão (o `test/sem-travessao.test.js` cobra os arquivos novos).
+
+## A regra de configuração do deploy
+
+O workflow de deploy das lojas mora no backend (plugin `custom-storefront`) e recusa `vercel.json` e
+scripts do `package.json` fora do que ele aceita. `src/storefront-config.js` é uma cópia dessa regra, e
+o `npm test` reprova o template que sair dela: uma loja nova falharia no primeiro deploy.
+
+Para mudar o formato do `build` ou do `prebuild` do template, nesta ordem:
+
+1. a regra no backend, e o workflow novo nas lojas que já existem;
+2. a cópia em `src/storefront-config.js`, os casos em `test/helpers/storefront-config-cases.mjs` e o passo
+   em `test/fixtures/deploy.yml` (só o passo, sem os comentários);
+3. `node tools/conferir-regra-do-deploy.mjs <deploy.yml>`, com o workflow que o backend gera: compara os
+   dois lados caso a caso e dá o `RULE_SHA256` novo;
+4. o template e a seção "Configuração aceita" do `template/DEPLOY.md`.
+
+Rode o passo 3 antes de fechar cada versão: nada aqui percebe sozinho uma mudança no backend. O
+`unbox deploy` só bloqueia a loja cujo workflow tem esse hash; com outro, avisa e envia. Então uma
+cópia atrasada não trava ninguém, mas deixa de mostrar o motivo antes do envio.
 
 ## Os testes
 
@@ -116,6 +137,7 @@ gate do `prepack` recusa dizendo isso, mas é mais barato não chegar lá.
 | `partner-api-smoke.mjs` | smoke test da conexão com a Partners API contra um ambiente real (ver `tools/LEIA-ME.md`) |
 | `gateway-falso.mjs`, `medir-chamadas.mjs` | medem as chamadas à API de parceiros de um `next build` sem tocar na API: o gateway responde ao SDK com um catálogo sintético e grava cada chamada; o outro dá total, por operação e pico em 60 s e em 1 s. Nunca meça o build contra uma chave real: o limite é por api key do parceiro e o bloqueio pega as lojas dele em produção. Rode o build com `NOW_BUILDER=1` para o cache se comportar como na Vercel. O catálogo sintético não tem kit, oferta nem editor: o número é o piso de uma loja real |
 | `notion-doc.mjs` | gera a página do Notion a partir do `CHANGELOG.md` e do `package.json` |
+| `conferir-regra-do-deploy.mjs` | compara a regra de configuração do deploy com a do workflow que o backend gera (ver "A regra de configuração do deploy") |
 | `check-migracao.mjs` | o gate da ficha de migração: a versão do `package.json` tem seção em `MIGRACAO.md` e os marcadores de `src/version-markers.json` batem no template (roda no `prepack` e no release) |
 | `cli-version-lojas.sh` | lista, pela API do GitHub, a versão do template de cada loja que um token enxerga |
 | `sync-skills.mjs` | copia as skills de migração de `.claude/skills/` para `template/.claude/skills/`; `--check` reprova drift e caminho não portável (roda no `prepack` e no `npm test`) |

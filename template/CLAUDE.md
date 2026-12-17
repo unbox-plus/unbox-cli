@@ -108,6 +108,10 @@ Publicar é pela CLI da Unbox, nunca por outro serviço de hospedagem: `unbox de
 gera o preview, e `unbox publish` põe em produção, **só com o ok do lojista**. O passo a passo, os
 endereços da loja e os erros comuns estão em `DEPLOY.md`; o agente é o `agents/definitions/12-deploy.md`.
 
+O deploy recusa `vercel.json` e scripts do `package.json` fora do que está em "Configuração aceita"
+(`DEPLOY.md`). Não mude o formato do `build` e do `prebuild`, não crie `postinstall` nem `postbuild`, e
+ponha redirects e rewrites no `next.config.ts`.
+
 ## Medidores de sistema visual (relatório, ainda não gate)
 
 `npm run unbox:medir` roda dois medidores de Python que contam o que faz uma loja ter "cara de

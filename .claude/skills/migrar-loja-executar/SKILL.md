@@ -150,7 +150,10 @@ Quando a recomendação (e a escolha do cliente) é REFAZER, a ordem é outra, e
 2. **Marca**: `public/brand/`, as fontes de `app/layout.tsx`, os tokens de cor de `app/globals.css` (só os
    tokens, não o CSS inteiro), `marca/` e o briefing, `lib/editable/tokens.ts`.
 3. **Redirects e infra própria**: os `redirects()` e `rewrites()` do `next.config.ts` antigo, `app/robots.ts`,
-   as variáveis próprias do `.env.example` (as da família antiga da Unbox saem).
+   as variáveis próprias do `.env.example` (as da família antiga da Unbox saem). O `vercel.json` e os scripts
+   do `package.json` antigos não vão como estão: só o que está em "Configuração aceita" do `DEPLOY.md` passa no
+   deploy. `redirects` e `rewrites` do `vercel.json` viram os do `next.config.ts`, `env` vira `unbox env`, e
+   `buildCommand`, `framework` e `installCommand` saem. Vale também refatorando.
 4. **Seções, páginas, PDP e lógica própria, tal qual**: as pastas da marca (`components/<marca>/`,
    `components/product/pdp/<marca>/`, `lib/<marca>/`, as seções próprias dentro de `components/home/sections`),
    as rotas próprias em `app/(loja)/`, com os imports reapontados para `@unbox-plus/sdk` e `@/lib/unbox` e

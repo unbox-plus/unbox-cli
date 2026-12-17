@@ -105,7 +105,8 @@ unbox env --unset CHAVE [CHAVE...] # remove da hospedagem
   o valor é substituído.
 - **Não vão**, com aviso pelo nome: as vazias (opcional em branco é escolha); os nomes reservados
   (`TZ`, `VERCEL_*`, `NEXT_PUBLIC_VERCEL_*`, `NOW_*`, `AWS_*`, `LAMBDA_*`); nomes fora do formato
-  (maiúsculas, dígitos e `_`, começando por letra); valores com mais de 16384 caracteres; e
+  (maiúsculas, dígitos e `_`, começando por letra); outros nomes que a
+  Unbox não aceite; valores com mais de 16384 caracteres; e
   `NEXT_PUBLIC_SITE_URL` (veja abaixo).
 - **Os valores nunca são exibidos**, nem com `--json`, nem no `--list`: a saída mostra só os nomes.
   Por isso o `--list` não percebe um valor alterado; rode `unbox env` para enviar de novo.
@@ -162,6 +163,13 @@ acompanha o build (até ~15 min). No fim mostra duas URLs: a **do preview desse 
 
 - **Só na branch `deploy`.** Em outra branch o comando para sem mexer em nada e diz o que rodar
   (`git checkout deploy` e, para trazer as mudanças, `git merge <sua-branch>`).
+- **Configuração que a Unbox recusa** no `vercel.json` ou no `package.json` para o comando antes do
+  envio (`CONFIG_RECUSADA`), com o motivo. Veja [Configuração aceita](#configuração-aceita).
+- **Credencial em arquivo do projeto** também para o comando (`CREDENCIAL_NO_CODIGO`). Ele procura
+  qualquer api key de parceiro e os valores que estas variáveis têm no `.env.local`: `UNBOX_PASS`,
+  `UNBOX_WEBHOOK_SECRET`, `REVALIDATE_SECRET`, `CRON_SECRET`, `META_CAPI_TOKEN`, `PIPEDRIVE_API_TOKEN`,
+  `CRM_WEBHOOK_URL` e `PREVIEW_WEBHOOK_URL`. **Outras variáveis não são conferidas**, nem o que só
+  existe em commits antigos, valor codificado ou arquivo em UTF-16.
 - **`.forgejo/` é protegido:** é onde fica o workflow de deploy da Unbox. Mudanças nele (ou em
   `.github/` e `.gitea/`) param o comando antes do envio (`ARQUIVO_PROTEGIDO`), com o comando que
   desfaz cada uma.
@@ -169,11 +177,66 @@ acompanha o build (até ~15 min). No fim mostra duas URLs: a **do preview desse 
   de novo, nunca força. Se houver conflito, aborta e nada é enviado.
 - **Sem mudanças e sem commits novos:** "Nada a enviar", e o comando termina sem erro.
 - **Build com falha (`DEPLOY_FAILURE`):** a API não devolve o motivo. Rode `unbox deploy --build`
-  para ver o erro na sua máquina. Build que passa aqui e falha na Unbox costuma ser variável
-  faltando na hospedagem (`unbox env --list`).
+  para ver o erro na sua máquina. Se passa aqui e falha na Unbox, confira as variáveis da
+  hospedagem (`unbox env --list`) e a [configuração](#configuração-aceita), que o build local não
+  confere.
 - Os hooks do projeto (husky, commitlint) não rodam no commit nem no envio do `unbox deploy`.
 - git sem nome e e-mail: o comando pergunta no terminal; sem terminal (ou com `--json`/`--yes`),
   para com `GIT_IDENTITY_MISSING`.
+
+### Configuração aceita
+
+A Unbox confere dois arquivos antes do build. Fora destas regras, o deploy falha, ou vai passar a
+falhar quando a Unbox atualizar o fluxo de deploy da loja.
+
+**`vercel.json`** é opcional, e só aceita estas chaves:
+
+| Chave | Regra |
+|---|---|
+| `$schema`, `cleanUrls`, `trailingSlash`, `git` | Livres |
+| `version` | Só `2` |
+| `headers` | Em formato de lista |
+| `regions` | Uma só, como `["gru1"]` |
+| `crons` | Até 2, cada um só com `path` (começando com `/`) e `schedule` de minuto fixo, como `0 12 * * *`: no máximo uma execução por hora |
+
+Use só `vercel.json`: `vercel.ts`, `vercel.js` e variantes, e `vercel.toml`, não são aceitos.
+
+**Scripts do `package.json`:**
+
+- `build`: `next build`, com `--turbopack` ou `--webpack` opcional.
+- `prebuild`: só `node scripts/<arquivo>.mjs`; para mais de um, encadeie com `&&`.
+- Não são aceitos: `preinstall`, `install`, `postinstall`, `prepublish`, `preprepare`, `prepare`,
+  `postprepare`, `predependencies`, `dependencies`, `postdependencies`, `pnpm:devPreinstall`,
+  `postbuild`, `vercel-build` e `now-build`.
+
+**O que fazer no lugar:**
+
+| Para | Use |
+|---|---|
+| Redirect ou rewrite | `redirects()` e `rewrites()` do `next.config.ts` |
+| Variável de ambiente | `.env.local` e `unbox env` |
+| Passo antes do build | Um script em `scripts/`, chamado no `prebuild` |
+
+Links simbólicos são apagados antes do build: use o arquivo de verdade.
+
+**Crons.** Só rodam em produção, e a chamada chega por um endereço `*.vercel.app`, que fica atrás da
+[porta de preview](#porta-de-preview-prévia-privada-e-o-lançamento-da-loja): sem liberar a rota, o cron é
+redirecionado e termina sem rodar nada, sem erro. Para cada cron:
+
+1. Proteja a rota com `CRON_SECRET` (um valor aleatório de 16 caracteres ou mais, no `.env.local` e
+   enviado com `unbox env`). A hospedagem o manda no cabeçalho `Authorization`. Sem a variável, recuse:
+
+   ```ts
+   const segredo = process.env.CRON_SECRET;
+   if (!segredo || req.headers.get("authorization") !== `Bearer ${segredo}`) {
+     return new Response("não autorizado", { status: 401 });
+   }
+   ```
+
+2. Só depois, acrescente o **caminho exato** da rota à lista de rotas de servidor do `middleware.ts`
+   (a que tem `/api/webhooks/unbox`). Não libere por prefixo: abriria também as rotas que vierem depois.
+3. Com `trailingSlash: true`, escreva o caminho com a barra no fim **nos dois lugares**, no `path` do
+   cron e na lista do `middleware.ts`: cron não segue redirect.
 
 ---
 
@@ -276,10 +339,8 @@ substitui: o anterior continua no ar. Antes do primeiro deploy, o endereço não
 - **No código**, o preview estável se reconhece por `process.env.VERCEL_TARGET_ENV === "preview-unbox"`.
   Ali o `VERCEL_ENV` vale `preview`; em produção, `production`.
 - **Buscadores:** antes de cada deploy, o workflow da Unbox acrescenta ao `vercel.json` um header
-  `X-Robots-Tag: noindex` que vale só para o host de preview (em produção ele não se aplica). Por
-  isso o `vercel.json`, se o projeto tiver um, precisa ser um objeto JSON válido, com `headers` e
-  `routes` (quando existirem) em formato de lista. Fora disso o deploy termina em falha
-  (`DEPLOY_FAILURE`).
+  `X-Robots-Tag: noindex` que vale só para o host de preview (em produção ele não se aplica). O
+  que o arquivo pode ter está em [Configuração aceita](#configuração-aceita).
 - **O endereço é público.** Qualquer pessoa com o link vê o conteúdo ainda não publicado. O
   `noindex` só afasta buscadores; não é controle de acesso.
 - Lojas sem o endereço Unbox, ou provisionadas antes dele, não têm preview estável: o
@@ -401,7 +462,7 @@ resolve; mande o que ela pede (`_id`, passo, código ou commit).
 | `ENV_FILE_AUSENTE` | O arquivo de variáveis não existe | Criar o `.env.local` ou apontar outro com `--env-file` |
 | `USAGE` | `--list` e `--unset` juntos; `--unset` sem chave; `--unset` de nome inválido ou de uma variável gerenciada/reservada (ex.: `NEXT_PUBLIC_SITE_URL`) | Ver `unbox env --help` |
 | `CUSTOM_STOREFRONT_NOT_READY_ERROR` | A loja ainda não foi provisionada | `unbox provision` |
-| `CUSTOM_STOREFRONT_ENVIRONMENT_KEY_RESERVED_ERROR` | A Unbox passou a reservar um nome que esta versão da CLI não conhece (no envio normal ela só pula a chave e avisa; o erro aparece no `--list`/`--unset`) | Atualizar a CLI ou falar com a Unbox; nada daquele lote foi alterado |
+| `CUSTOM_STOREFRONT_ENVIRONMENT_KEY_RESERVED_ERROR` | A Unbox não aceita o nome (no envio normal o comando só pula a chave e avisa; o erro aparece no `--list`/`--unset`) | Usar outro nome, ou tirar a chave do `.env.local`; nada daquele lote foi alterado |
 | `CUSTOM_STOREFRONT_HOSTING_SET_ENVIRONMENT_ERROR` / `..._REMOVE_ENVIRONMENT_ERROR` / `..._LIST_ENVIRONMENT_ERROR` | A hospedagem não concluiu a operação | Rodar de novo (é seguro; completa um lote parcial) |
 | `ENV_INVALIDA` | A Unbox recusou uma variável (a mensagem diz qual) | Corrigir o valor no `.env.local` e rodar de novo |
 | `ENV_RECUSADO` | Outra recusa da Unbox nas variáveis | Rodar de novo; persistindo, falar com a Unbox |
@@ -417,6 +478,8 @@ resolve; mande o que ela pede (`_id`, passo, código ou commit).
 | `FORA_DA_DEPLOY` | `unbox deploy` fora da branch `deploy` | `git checkout deploy` (e `git merge <sua-branch>` para trazer as mudanças) |
 | `GIT_IDENTITY_MISSING` | git sem nome e e-mail, sem terminal (ou com `--json`/`--yes`) | `git config --global user.name "..."` e `git config --global user.email "..."` |
 | `ARQUIVO_PROTEGIDO` | O envio levaria mudanças em `.forgejo/`, `.github/` ou `.gitea/` | Nada foi enviado: desfazer como o comando indica (ex.: `git checkout unbox/deploy -- .forgejo`) |
+| `CONFIG_RECUSADA` | O `vercel.json` ou o `package.json` tem algo que a Unbox não aceita (a mensagem diz o quê) | Nada foi enviado: corrigir conforme [Configuração aceita](#configuração-aceita) e rodar de novo |
+| `CREDENCIAL_NO_CODIGO` | Uma credencial que o [`unbox deploy`](#3-unbox-deploy-enviar-e-gerar-o-preview) confere está num arquivo que iria para o repositório | Nada foi enviado: ler do ambiente (`process.env`) ou pôr o arquivo no `.gitignore`. Se ele já tinha sido enviado, trocar a credencial |
 | `BUILD_FALHOU` | Com `--build`: o `npm run build` local falhou | Nada foi commitado nem enviado: corrigir o erro mostrado |
 | `COMMIT_FALHOU` | O `git commit` falhou | Nada foi enviado; as mudanças ficaram no índice. Ler o erro e rodar de novo |
 | `REBASE_CONFLITO` / `MERGE_CONFLITO` | A `deploy` da Unbox tem commits que conflitam com os seus | Nada foi enviado: `git rebase unbox/deploy` (ou `git merge`), resolver e `unbox deploy` |
@@ -425,7 +488,7 @@ resolve; mande o que ela pede (`_id`, passo, código ou commit).
 | `PUSH_FALHOU` | Outra falha no envio | Ler o erro do git, conferir a rede e rodar de novo |
 | `CUSTOM_STOREFRONT_NOT_READY_ERROR` | A loja ainda não foi provisionada | `unbox provision` |
 | `CUSTOM_STOREFRONT_NOT_CONFIGURED_ERROR` | Deploy não configurado neste ambiente da Unbox | Falar com a Unbox |
-| `DEPLOY_FAILURE` | O build do preview falhou (a API não diz o motivo) | `unbox deploy --build` mostra o erro aqui; passou aqui? Conferir `unbox env --list`, e o `vercel.json` se houver |
+| `DEPLOY_FAILURE` | O build do preview falhou (a API não diz o motivo) | `unbox deploy --build` mostra o erro aqui; passou aqui? Conferir `unbox env --list` e a [configuração aceita](#configuração-aceita) |
 | `DEPLOY_TIMEOUT` | O build não terminou em ~15 min | Falar com a Unbox informando o commit |
 | `DEPLOY_CONSULTA_FALHOU` (ou `TIMEOUT`/`NETWORK`/`HTTP_5xx`/código da Unbox) | Perdeu o contato com a Unbox no acompanhamento; o deploy segue lá | `unbox status` mostra o resultado; persistindo, falar com a Unbox informando o commit |
 
@@ -491,7 +554,7 @@ Um provisionamento com falha aparece com o código e o que fazer, como na tabela
 
 | Sintoma | Causa | O que fazer |
 |---|---|---|
-| `DEPLOY_FAILURE` com `vercel.json` no projeto | `vercel.json` inválido, ou com `headers`/`routes` fora de lista | Corrigir o JSON (veja [Preview estável](#preview-estável)) |
+| `DEPLOY_FAILURE` com o build local passando | `vercel.json` ou `package.json` fora do que a Unbox aceita, ou variável faltando na hospedagem | Conferir a [configuração aceita](#configuração-aceita) e `unbox env --list` |
 | `signIn: HTTP 403` no build | Credenciais ausentes ou erradas na hospedagem | `unbox env`, depois `unbox deploy` |
 | Prerender error na home `/` | API inacessível durante o build | Conferir credenciais e `npm run unbox:test` |
 | Variável mudou e a loja não | Só builds novos usam as variáveis | `unbox env`, commit (pode ser vazio), `unbox deploy`, `unbox publish` |

@@ -197,6 +197,11 @@ credenciais (chave `modoPrevia`); redirects antigos (chave `redirects`); página
 layout próprio que substitui `pdp-view`/`catalog-client` (se perde o espelho da categoria e o "+ Adicionar
 seção" do editor nessas páginas; sem chave: é sempre pergunta).
 
+**O que o deploy da Unbox recusa.** Compare o `vercel.json` e os scripts do `package.json` da loja com "Configuração
+aceita" do `DEPLOY.md` do template atual e liste no relatório o que sai: chave fora da lista, `vercel.ts` e variantes,
+`postinstall` e parecidos, `build` ou `prebuild` em outro formato. Não é decisão, é trabalho: com isso o deploy falha.
+Para cada item, diga para onde vai (`next.config.ts`, `unbox env`, um `scripts/*.mjs` no `prebuild`) ou que sai.
+
 **As fichas também trazem decisões.** A seção "Mudanças de comportamento" de cada ficha entre a base e a atual
 (`fichas` do comando) é uma escolha migrar × manter quando a loja é afetada, e entra na lista do mesmo jeito. As
 que têm chave: a edição de assinatura pelo cliente da 0.29.0 (`assinatura029`); checkout próprio × hospedado,

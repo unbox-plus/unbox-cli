@@ -303,8 +303,8 @@ unbox env --json                   # { sent, skipped, fromTerminal, keys }
   reservados: `TZ` e os que começam com `VERCEL_`, `NEXT_PUBLIC_VERCEL_`, `NOW_`, `AWS_` e `LAMBDA_`.
 - **`NEXT_PUBLIC_SITE_URL` é reservada e gerenciada pela Unbox**, que vai preenchê-la com o
   endereço de produção da loja; por isso o lojista não define nem remove (o valor do `.env.local`
-  vale só para o `next dev`). Ela ainda não é preenchida automaticamente. Se a Unbox reservar um nome novo que esta versão da CLI não conhece, o comando acha qual
-  é, pula com aviso e grava o resto.
+  vale só para o `next dev`). Ela ainda não é preenchida automaticamente. Se a Unbox não aceitar outro nome, o comando
+  acha qual é, pula com aviso e grava o resto.
 - **Só builds novos usam as variáveis.** Depois de mudar, rode `unbox deploy` para um preview com
   elas, e publique esse commit. Publicar de novo o que já está no ar não refaz o build.
 - **Repetir é seguro**: a gravação substitui o valor. O `unbox env` nunca remove o que sumiu do
@@ -327,7 +327,8 @@ unbox deploy --json                # para agentes: um objeto { commitSha, state,
 
 1. **Confere, sem mudar nada:** que o projeto está ligado à Unbox (`unbox.shopId`, `unbox.keyPath`
    com a chave presente e o remote `unbox`; senão, "rode unbox provision"), que você está na
-   `deploy`, as credenciais, o nome e e-mail do git, o login e os arquivos protegidos.
+   `deploy`, as credenciais, o nome e e-mail do git, o login, os arquivos protegidos, a configuração
+   do `vercel.json` e do `package.json` e se há credencial nos arquivos.
 2. **Commita** tudo o que mudou (`git add -A`). Os hooks do projeto (husky, commitlint) não rodam
    nesse commit nem no push, como no do vínculo.
 3. **Envia** a `deploy` local para a `deploy` da Unbox, nunca com force. Se a da Unbox estiver à
@@ -354,8 +355,16 @@ O que convém saber:
   e não rastreado nelas não conta: o `provision` as pôs no `.git/info/exclude`.
 - **A chave vai só nas chamadas à Unbox**, por `GIT_SSH_COMMAND` montado a partir do
   `unbox.keyPath`, com as host keys da CLI. Um `origin` por SSH continua funcionando.
-- **`FAILURE`:** o motivo não vem da API. Corrija e rode de novo; `--build` mostra o erro aqui.
-  Build que passa aqui e falha na Unbox costuma ser variável de ambiente faltando na hospedagem.
+- **Configuração recusada (`CONFIG_RECUSADA`):** a Unbox só aceita parte do `vercel.json` e dos
+  scripts do `package.json` (a lista está em `unbox deploy --help` e no `DEPLOY.md` da loja). O
+  comando para antes do commit, com os motivos. Se a Unbox estiver à frente, ele confere depois de
+  integrar: aí o commit local já existe, e nada é enviado. Na loja cujo workflow de deploy ainda não
+  tem essa regra, ou tem uma que esta versão da CLI não conhece, ele só avisa e envia.
+- **Credencial nos arquivos (`CREDENCIAL_NO_CODIGO`):** o comando para se a api key, a senha ou outra
+  credencial que ele confere (a lista está no `DEPLOY.md` da loja) estiver num arquivo que iria no
+  commit, e diz só o nome da variável e do arquivo. Valor curto ou comum, que pode ser coincidência, vira aviso.
+- **`FAILURE`:** o motivo não vem da API. Corrija e rode de novo; `--build` mostra o erro aqui. Se
+  passa aqui e falha na Unbox, confira as variáveis da hospedagem e a configuração aceita.
 - **Teto em `PENDING`:** a CLI para depois de ~15 min e mostra o commit para informar à Unbox.
 - **Nada a enviar** (sem mudanças e sem commits novos): avisa e sai com `0`; o `--json` traz
   `state: null`.
