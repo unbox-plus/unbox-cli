@@ -5,6 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { envValue, parseEnvContents, loadProjectEnv, requireCredentials, describeOrigins } from "../src/env.js";
 
+// O parser do Next lê o process.env: uma credencial exportada no terminal venceria a do arquivo de teste e
+// sairia impressa na falha.
+for (const k of Object.keys(process.env)) if (k.startsWith("UNBOX_")) delete process.env[k];
+
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "unbox-env-"));
 
 // Os valores que já quebraram o signIn de alguém, mais os que o envValue escolhe formatos diferentes.
